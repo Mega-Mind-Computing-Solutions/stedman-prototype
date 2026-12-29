@@ -13,6 +13,9 @@
   const PAGES = { home: 'Home', products: 'Products', product: 'Product (default)', brands: 'Brands', needs: 'Shop by need', cart: 'Cart', checkout: 'Checkout', orders: 'Orders', login: 'Sign in', account: 'My account', about: 'About', quality: 'Quality', contact: 'Contact', faq: 'Questions', 'side-effects': 'Report a side effect', privacy: 'Privacy', terms: 'Terms', returns: 'Returns and refunds', shipping: 'Shipping', disclaimer: 'Medical disclaimer' };
   const LOW_STOCK = 10;
 
+  const RAIL = 'stedman.staff.rail';
+  const railed = () => { try { return localStorage.getItem(RAIL) === '1'; } catch (e) { return false; } };
+  const PANEL = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>';
   let memoryRole = null;
   const role = () => { let r = memoryRole; try { r = sessionStorage.getItem(SESSION); } catch (e) {} return ROLES[r] ? r : null; };
   const setRole = r => { memoryRole = r; try { if (r) sessionStorage.setItem(SESSION, r); else sessionStorage.removeItem(SESSION); } catch (e) {} };
@@ -488,14 +491,15 @@
     document.title = title + ' · Stedman admin';
     const orders = retailOrders();
     const waiting = { orders: orders.filter(o => OPEN.includes(o.status)).length, reviews: shop.data.reviews.filter(r => r.status === 'pending').length, stock: SP.allProducts.filter(p => p.stock < LOW_STOCK).length };
-    const item = k => '<li><a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
+    const item = k => '<li><a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + ' title="' + SCREENS[k] + '">' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
     const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<p>' + name + '</p><ul>' + keys.filter(can).map(item).join('') + '</ul>' : '')).join('') + '</nav>';
     const who = '<div class="adm-who">' + icon(ROLE_ICON[role()]) + '<span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></div>';
     const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
     const tabs = ['dashboard', 'orders', 'products', 'stock', 'reviews', 'coupons', 'customers', 'reports'].filter(can).slice(0, 3);
-    root.innerHTML = '<div class="adm">' +
+    root.innerHTML = '<div class="adm' + (railed() ? ' rail' : '') + '">' +
       '<aside class="adm-side on-navy no-print"><a class="adm-brand" href="#dashboard">' + brand + '</a>' + nav('Admin') + who + '</aside>' +
       '<div class="adm-main"><div class="adm-top no-print"><a class="adm-brand" href="#dashboard" aria-label="Stedman staff admin, dashboard"><img src="assets/img/stedman-s.png" alt="" width="46" height="32"></a>' +
+      '<button type="button" class="icon-btn adm-rail-btn" data-act="rail" aria-expanded="' + !railed() + '" aria-label="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar" title="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar">' + PANEL + '</button>' +
       '<nav class="adm-crumb" aria-label="Breadcrumb"><ol><li>' + group + '</li>' + (page.title && known ? '<li><a href="#' + parent + '">' + SCREENS[parent] + '</a></li>' : '') + '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
       badge('Prototype', 'warn') + '<a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><span class="adm-wide">' + button('signout', '', icon('logout') + 'Sign out') + '</span></div>' +
       '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="#' + page.back[0] + '">' + icon('back') + page.back[1] + '</a>' : '') +
@@ -528,7 +532,16 @@
     $('.table-wrap', box).hidden = !shown;
   }
 
+  // The sidebar can shrink to icons; the choice is remembered. Nothing is redrawn, so typed fields stay.
   const actions = {
+    rail: () => {
+      const on = !railed(), b = $('.adm-rail-btn');
+      try { localStorage.setItem(RAIL, on ? '1' : ''); } catch (e) {}
+      $('.adm').classList.toggle('rail', on);
+      b.setAttribute('aria-expanded', String(!on));
+      b.title = (on ? 'Expand' : 'Collapse') + ' sidebar';
+      b.setAttribute('aria-label', b.title);
+    },
     signout: () => { setRole(null); history.replaceState(null, '', location.pathname); render(); },
     seed: () => { const before = store.allOrders().length; store.seedSamples(); done(store.allOrders().length > before ? 'Sample orders loaded' : 'Sample orders are already loaded'); },
     print: () => window.print(),

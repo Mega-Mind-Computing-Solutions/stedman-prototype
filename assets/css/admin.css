@@ -39,6 +39,7 @@ body[data-layout=admin] .btn.ghost.danger{background:transparent;color:var(--dan
 .adm-pill{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--pill,var(--accent-tint));color:var(--pill-ink,var(--accent-dark));font-size:.72rem;font-weight:700;font-variant-numeric:tabular-nums}
 .adm-who{display:flex;align-items:center;gap:var(--s3);font-size:.85rem}.adm-who strong,.adm-who small{display:block}.adm-who small{font-size:.75rem;color:var(--muted)}
 .adm-tabs .icon{width:22px;height:22px}
+.adm-rail-btn{display:none;flex:none}
 #adm-menu .head h2{font-size:1.1rem}
 @media(min-width:1024px){
   .adm{grid-template-columns:248px minmax(0,1fr)}
@@ -47,6 +48,17 @@ body[data-layout=admin] .btn.ghost.danger{background:transparent;color:var(--dan
   .adm-side .adm-nav{flex:1;--ink:#e4f1f3;--dim:#9fc0c7;--hover:rgba(255,255,255,.08);--on:rgba(255,255,255,.14);--on-ink:#fff;--pill:rgba(255,255,255,.16);--pill-ink:#fff}
   .adm-side .adm-who{padding:var(--s3) var(--s2) 0;border-top:1px solid rgba(255,255,255,.16);color:#fff}.adm-side .adm-who small{color:#9fc0c7}
   .adm-top .adm-brand{display:none}
+  .adm-rail-btn{display:inline-flex}
+  .adm{transition:grid-template-columns .2s ease}
+  /* Collapsed: icons only. Names stay for screen readers and as tooltips. */
+  .adm.rail{grid-template-columns:72px minmax(0,1fr)}
+  .rail .adm-side{padding-inline:var(--s2);overflow-x:hidden}
+  .rail .adm-side .adm-brand{justify-content:center;padding:0}
+  .rail .adm-side .adm-brand>:not(img),.rail .adm-nav a>span:first-of-type,.rail .adm-side .adm-who>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .rail .adm-nav p{height:1px;margin:var(--s3) var(--s2);overflow:hidden;background:rgba(255,255,255,.16);color:transparent}
+  .rail .adm-nav a{position:relative;justify-content:center;padding:0}
+  .rail .adm-nav .adm-pill{position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;font-size:.65rem;line-height:16px}
+  .rail .adm-side .adm-who{justify-content:center;padding-inline:0}
 }
 
 /* Page */
