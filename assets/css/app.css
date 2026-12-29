@@ -67,7 +67,9 @@ header.site .bar{height:70px;gap:var(--s4)}.brand{margin-right:var(--s3)}.accoun
 @media(max-height:500px){header.site{position:static}}
 footer{background:var(--navy);color:#d3e7ea;padding:var(--s8) 0 var(--s6);font-size:.9rem}
 footer h2,footer h3{color:#fff;font-size:.95rem}footer a{color:#d3e7ea}
-.foot{display:grid;gap:var(--s6);grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.foot{display:grid;gap:var(--s6);grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+/* Desktop: five columns, with the contact column as wide as the email address. */
+@media(min-width:1024px){.foot{grid-template-columns:1fr max-content 1fr 1fr 1fr}}
 .foot li{margin-bottom:var(--s2)}
 
 /* Cards, badges, alerts, empty states */
@@ -244,5 +246,7 @@ header.site .account[data-customer]{white-space:nowrap}
 @media(max-width:899px){header.site .account[data-customer]{display:inline-flex;padding:0 10px}header.site .account[data-customer] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .badge+.badge{margin-left:var(--s2)}
 .chat[hidden]{display:none}
+/* Most phones: no gap between header items, so the full name fits. */
+@media(min-width:360px) and (max-width:413px){header.site .bar{gap:0}header.site .brand{gap:4px}}
 /* Smallest phones: four header buttons leave less room for the name. */
 @media(max-width:359px){header.site .bar{gap:0}header.site .brand{margin-right:auto;gap:4px}header.site .brand .mark{width:30px;height:auto}header.site .brand small{display:none}header.site .brand{font-size:1rem}header.site .icon-btn,header.site .account[data-customer]{min-width:40px;width:40px;padding:0;justify-content:center}}
