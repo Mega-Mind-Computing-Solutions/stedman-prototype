@@ -1,0 +1,7 @@
+/* Coupon box, saved addresses and the guest sign-in link. */
+.coupon-row{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:4px}
+.coupon-row input{flex:1 1 140px;width:auto;min-width:0;margin:0}
+.coupon-row .field-error{order:1;width:100%;margin:0}
+.address{min-width:0;overflow-wrap:anywhere}
+a.signin{display:inline-block;padding:10px 4px;font-weight:600}
+#refund{margin-bottom:var(--s4)}

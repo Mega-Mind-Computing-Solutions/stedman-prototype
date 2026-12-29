@@ -1,0 +1,10 @@
+/* Sign-in and customer account. */
+.acct-narrow{max-width:520px;margin:0 auto}
+#login>*,.acct-sections>*{animation:enter .3s ease-out backwards}
+.acct-sections{gap:var(--s6)}
+.acct-jump{margin-bottom:var(--s5)}.acct-jump .chip{min-height:44px;text-decoration:none}
+.acct-sections address{font-style:normal}
+.acct-wish{display:flex;flex-direction:column;gap:var(--s2);min-width:0}.acct-wish .product{flex:1}
+#acct-addresses>.row,#acct-orders>.row,.acct-head{margin-bottom:var(--s3)}
+#profile input[readonly]{background:var(--subtle)}
+.acct-code{font-size:1.5rem;letter-spacing:.2em}

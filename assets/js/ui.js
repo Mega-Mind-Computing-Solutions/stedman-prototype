@@ -5,10 +5,13 @@
   const $ = SP.$ = (sel, el) => (el || document).querySelector(sel);
   const $$ = SP.$$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
   const esc = SP.esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  SP.addIcons = set => Object.assign(ICONS, set);
   SP.money = n => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
   SP.param = name => new URLSearchParams(location.search).get(name);
   SP.segmentName = id => (SP.segments.find(s => s.id === id) || {}).name || 'Segment not stated';
   SP.product = id => SP.products.find(p => p.id === id);
+  // Events for a future analytics tool; nothing is sent anywhere.
+  SP.track = (event, detail) => (window.dataLayer = window.dataLayer || []).push(Object.assign({ event }, detail));
   SP.productUrl = p => 'product.html?p=' + p.id;
 
   // Icon paths from Lucide (lucide.dev), ISC licence.
@@ -65,9 +68,11 @@
       '<h3><a href="' + SP.productUrl(p) + '">' + esc(p.name) + '</a></h3>' +
       '<p class="small muted">' + esc(p.ingredients ? p.ingredients.join(', ') : p.form) + '</p>' +
       // Products without a trade case pack (JusDee so far) cannot be ordered from a trade account.
-      (!k ? '<div class="foot-row"><span class="small muted">No case pack listed</span></div></article>' :
+      (p.offer ? '<span class="badge ok">' + esc(p.offer) + '</span>' : '') +
+      (!k ? '<div class="foot-row"><span class="small muted">' + (trade ? 'No case pack listed' : 'Not available') + '</span></div></article>' :
       '<div class="foot-row"><div><span class="price">' + SP.money(store.price(k)) + '</span><span class="small muted">' + esc(k.label) + (trade ? ' · excl. GST' : ' · MRP') + (store.minQty(k) > 1 ? ' · min ' + store.minQty(k) : '') + '</span></div>' +
-      '<button type="button" class="btn" data-add="' + p.id + '" data-pack="' + k.id + '" aria-label="Add ' + esc(p.name) + ', ' + esc(k.label) + ' to cart">' + SP.icon('plus') + 'Add</button></div></article>');
+      (SP.shop.stock(p.id) < 1 ? '<span class="badge warn">Out of stock</span></div></article>' :
+      '<button type="button" class="btn" data-add="' + p.id + '" data-pack="' + k.id + '" aria-label="Add ' + esc(p.name) + ', ' + esc(k.label) + ' to cart">' + SP.icon('plus') + 'Add</button></div></article>'));
   };
 
   SP.search = q => {
@@ -126,8 +131,9 @@
   }).join('');
 
   SP.summary = (totals, mode) => '<div class="stack"><div class="sum"><span>Subtotal</span><span>' + SP.money(totals.subtotal) + '</span></div>' +
+    (totals.discount ? '<div class="sum"><span>Coupon ' + esc(totals.coupon) + '</span><span>−' + SP.money(totals.discount) + '</span></div>' : '') +
     (mode === 'trade' ? '<div class="sum"><span>GST (' + SP.rules.gstRate * 100 + '%, to be confirmed)</span><span>' + SP.money(totals.gst) + '</span></div>' : '<div class="sum small muted"><span>MRP includes taxes</span><span></span></div>') +
-    '<div class="sum"><span>Delivery</span><span>' + (totals.subtotal > SP.rules.freeDeliveryOver ? 'Free' : 'Confirmed with order') + '</span></div>' +
+    '<div class="sum"><span>Delivery</span><span>' + (totals.delivery ? SP.money(totals.delivery) : totals.delivery === 0 || totals.subtotal > SP.shop.data.shipping.freeOver ? 'Free' : 'Confirmed with order') + '</span></div>' +
     '<div class="sum total"><span>Total</span><span>' + SP.money(totals.total) + '</span></div></div>';
 
   SP.errors = (form, errors) => {
@@ -159,6 +165,7 @@
     $$('[data-cart-open]').forEach(b => b.setAttribute('aria-label', 'Cart, ' + n + ' item' + (n === 1 ? '' : 's')));
     const pending = SP.rules.trade && !!store.state.trade && !trade;
     $$('[data-account]').forEach(a => { a.textContent = trade ? 'Trade account' : pending ? 'Application pending' : 'Trade login'; });
+    $$('[data-customer]').forEach(a => { const inn = !!store.state.customer; a.setAttribute('href', inn ? 'account.html' : 'login.html'); a.querySelector('span').textContent = inn ? 'My account' : 'Sign in'; a.setAttribute('aria-label', inn ? 'My account' : 'Sign in'); });
     $$('[data-mode-label]').forEach(a => { a.textContent = trade ? 'Signed in to a trade account: case prices, excl. GST' : 'Retail prices (MRP)'; });
     const body = $('#cart-body'), tail = $('#cart-tail');
     if (!body) return;
@@ -182,6 +189,17 @@
   document.addEventListener('error', e => settle(e.target), true);
 
   SP.boot = () => {
+    const page = SP.pages[document.body.dataset.page];
+    // Page titles and descriptions set in admin.
+    const seo = SP.shop.data.seo[document.body.dataset.page];
+    if (seo && seo.title) document.title = seo.title;
+    if (seo && seo.description) $('meta[name="description"]').content = seo.description;
+    // Admin has its own layout: none of the shop's header, drawers or search.
+    if (document.body.dataset.layout === 'admin') {
+      // Take in what the shop saved in another tab, so the next staff change does not overwrite it.
+      window.addEventListener('storage', () => { store.refresh(); SP.shop.refresh(); });
+      if (page) page(); SP.icons(); return;
+    }
     document.querySelectorAll('.photo img').forEach(img => { if (img.complete) settle(img); });
     window.addEventListener('pageshow', () => $$('.btn.busy').forEach(b => b.classList.remove('busy')));
     SP.icons();
@@ -204,7 +222,8 @@
       else if (t.hasAttribute('data-menu-open')) menu.showModal();
       else if (t.dataset.add) {
         const n = store.add(t.dataset.add, t.dataset.pack, Number(t.dataset.qty) || 1);
-        if (n) { SP.toast('Added ' + n + ' × ' + SP.product(t.dataset.add).name, { href: 'cart.html', label: 'View cart' }); SP.added(t); }
+        if (n) { SP.toast('Added ' + n + ' × ' + SP.product(t.dataset.add).name, { href: 'cart.html', label: 'View cart' }); SP.added(t); SP.track('add_to_cart', { id: t.dataset.add, qty: n }); }
+        else SP.toast('No more stock is available for ' + SP.product(t.dataset.add).name + '.');
       } else if (t.dataset.step) {
         const [p, k] = t.dataset.line.split('|');
         const line = store.lines().find(l => l.productId === p && l.packId === k);
@@ -224,10 +243,12 @@
       }
     });
     // Another tab changed something. A login or logout there changes prices, so start this page again.
-    const signedIn = () => JSON.stringify(store.state.trade);
-    window.addEventListener('storage', () => { const before = signedIn(); store.refresh(); if (signedIn() !== before) location.reload(); });
+    const signedIn = () => JSON.stringify([store.state.trade, store.state.customer]);
+    window.addEventListener('storage', e => {
+      if (e.key === SP.shop.key) { location.reload(); return; } // admin changed products or prices
+      const before = signedIn(); store.refresh(); if (signedIn() !== before) location.reload();
+    });
 
-    const page = SP.pages[document.body.dataset.page];
     if (page) page();
     SP.icons();
   };

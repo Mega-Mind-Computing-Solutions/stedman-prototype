@@ -10,7 +10,18 @@
 <link rel="icon" href="assets/img/stedman-s.png" type="image/png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
-<link rel="stylesheet" href="assets/css/app.css?v=20261229150622">
+<link rel="stylesheet" href="assets/css/app.css?v=20261229154505">
+<link rel="stylesheet" href="assets/css/catalog.css?v=20261229154505">
+<link rel="stylesheet" href="assets/css/commerce.css?v=20261229154505">
+<link rel="stylesheet" href="assets/css/account.css?v=20261229154505">
+<link rel="stylesheet" href="assets/css/content.css?v=20261229154505">
+<link rel="canonical" href="https://mega-mind-computing-solutions.github.io/stedman-prototype/order.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stedman Pharmaceuticals">
+<meta property="og:title" content="Order details · Stedman Pharmaceuticals">
+<meta property="og:description" content="Order tracking and invoice.">
+<meta property="og:url" content="https://mega-mind-computing-solutions.github.io/stedman-prototype/order.html">
+<meta property="og:image" content="https://mega-mind-computing-solutions.github.io/stedman-prototype/assets/img/stedman-s.png">
 </head>
 <body data-page="order">
 <a class="skip" href="#main">Skip to content</a>
@@ -21,9 +32,10 @@
     <a class="brand" href="index.html"><img class="mark" src="assets/img/stedman-s.png" alt="" width="200" height="139"><span>Stedman<small>Pharmaceuticals</small></span></a>
     <button type="button" class="find" data-search-open aria-label="Search products, ingredients or SKU" aria-keyshortcuts="/ Control+K"><i data-icon="search"></i><span>Search products, ingredients or SKU</span><kbd aria-hidden="true">/</kbd></button>
     <a class="btn secondary account" href="trade.html" data-account data-trade>Trade login</a>
+    <a class="btn ghost account" href="login.html" data-customer aria-label="Sign in"><i data-icon="user"></i><span>Sign in</span></a>
     <a class="icon-btn" href="cart.html" data-cart-open aria-label="Cart"><span data-icon="cart"></span><span class="count"></span></a>
   </div>
-  <div class="subnav"><div class="wrap"><nav class="primary" aria-label="Main"><a href="index.html">Home</a><a href="products.html">Products</a><a href="trade.html" data-trade>Trade</a><a href="orders.html" aria-current="page">Orders</a><a href="index.html#about">Company</a><a href="index.html#contact">Contact</a></nav><nav class="cats" aria-label="Segments"><a href="products.html?segment=general-medicine">General Medicine</a><a href="products.html?segment=hospital-care">Hospital Care</a><a href="products.html?segment=dermatology">Dermatology</a><a href="products.html?segment=dentistry">Dentistry</a><a href="products.html?segment=paediatrics">Paediatrics</a></nav></div></div>
+  <div class="subnav"><div class="wrap"><nav class="primary" aria-label="Main"><a href="index.html">Home</a><a href="products.html">Products</a><a href="trade.html" data-trade>Trade</a><a href="orders.html" aria-current="page">Orders</a><a href="about.html">Company</a><a href="contact.html">Contact</a></nav><nav class="cats" aria-label="Segments"><a href="products.html?segment=general-medicine">General Medicine</a><a href="products.html?segment=hospital-care">Hospital Care</a><a href="products.html?segment=dermatology">Dermatology</a><a href="products.html?segment=dentistry">Dentistry</a><a href="products.html?segment=paediatrics">Paediatrics</a></nav></div></div>
 </header>
 <main id="main" tabindex="-1">
 <div class="wrap load-error"><div class="empty" role="alert"><h2>This page could not load</h2><p class="muted">Check your connection and try again.</p><a class="btn" href="">Reload</a></div></div>
@@ -33,15 +45,17 @@
 <footer class="no-print">
   <div class="wrap foot">
     <div><h2>Stedman Pharmaceuticals Pvt Ltd</h2><p>No. 14 A, 3rd Cross Street, Nehru Nagar, Kottivakkam, Chennai – 600 041, India</p></div>
-    <div><h2>Contact</h2><ul><li><a href="tel:+919345956556">+91 93459 56556</a></li><li><a href="mailto:contactus@stedmanpharma.com">contactus@stedmanpharma.com</a></li><li><a href="index.html#contact">Send an enquiry</a></li></ul></div>
-    <div><h2>Explore</h2><ul><li><a href="products.html">Products</a></li><li data-trade><a href="trade.html">Trade buyers</a></li><li><a href="orders.html">Your orders</a></li><li><a href="index.html#quality">Quality and manufacturing</a></li></ul></div>
+    <div><h2>Contact</h2><ul><li><a href="tel:+919345956556">+91 93459 56556</a></li><li><a href="mailto:contactus@stedmanpharma.com">contactus@stedmanpharma.com</a></li><li><a href="contact.html">Contact and enquiries</a></li><li><a href="faq.html">Questions</a></li><li><a href="side-effects.html">Report a side effect</a></li></ul></div>
+    <div><h2>Explore</h2><ul><li><a href="products.html">Products</a></li><li data-trade><a href="trade.html">Trade buyers</a></li><li><a href="brands.html">Brands</a></li><li><a href="needs.html">Shop by need</a></li><li><a href="orders.html">Your orders</a></li><li><a href="about.html">About us</a></li><li><a href="quality.html">Quality</a></li></ul></div>
+    <div><h2>Policies</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="returns.html">Returns and refunds</a></li><li><a href="shipping.html">Shipping</a></li><li><a href="disclaimer.html">Medical disclaimer</a></li><li><a href="admin.html">Staff login (demo)</a></li></ul></div>
     <div><h2>About this site</h2><p>A design prototype. Prices, product photos and orders are for demonstration. Company facts are as published on <a href="https://stedmanpharma.com" rel="noopener">stedmanpharma.com</a>.</p></div>
   </div>
 </footer>
 <nav class="bottom-nav no-print" aria-label="Quick"><a href="index.html"><span data-icon="home"></span>Home</a><a href="products.html"><span data-icon="grid"></span>Products</a><a href="trade.html" data-trade><span data-icon="building"></span>Trade</a><a href="orders.html" aria-current="page"><span data-icon="box"></span>Orders</a><a href="cart.html" data-cart-open><span data-icon="cart"></span>Cart<span class="count"></span></a></nav>
+<button type="button" class="chat no-print" id="whatsapp" hidden>Chat on WhatsApp</button>
 <dialog id="menu-drawer" class="drawer" aria-label="Menu">
   <div class="head"><h2>Menu</h2><button type="button" class="icon-btn" data-close aria-label="Close menu"><span data-icon="close"></span></button></div>
-  <div class="body stack"><a class="btn ghost" href="index.html">Home</a><a class="btn ghost" href="products.html">Products</a><a class="btn ghost" href="trade.html" data-trade>Trade</a><a class="btn ghost" href="orders.html" aria-current="page">Orders</a><a class="btn ghost" href="index.html#about">Company</a><a class="btn ghost" href="index.html#contact">Contact</a><a class="btn secondary" href="trade.html" data-account data-trade>Trade login</a></div>
+  <div class="body stack"><a class="btn ghost" href="index.html">Home</a><a class="btn ghost" href="products.html">Products</a><a class="btn ghost" href="trade.html" data-trade>Trade</a><a class="btn ghost" href="orders.html" aria-current="page">Orders</a><a class="btn ghost" href="about.html">Company</a><a class="btn ghost" href="contact.html">Contact</a><a class="btn ghost" href="login.html" data-customer><span>Sign in</span></a><a class="btn secondary" href="trade.html" data-account data-trade>Trade login</a></div>
 </dialog>
 <dialog id="cart-drawer" class="drawer" aria-label="Cart">
   <div class="head"><h2>Your cart</h2><button type="button" class="icon-btn" data-close aria-label="Close cart"><span data-icon="close"></span></button></div>
@@ -58,11 +72,14 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="assets/js/data.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/store.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/ui.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/catalog.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/commerce.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/boot.js?v=20261229150622"></script>
+<script defer src="assets/js/data.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/shop.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/store.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/ui.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/catalog.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/commerce.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/account.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/content.js?v=20261229154505" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/boot.js?v=20261229154505"></script>
 </body>
 </html>

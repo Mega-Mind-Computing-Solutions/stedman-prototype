@@ -4,14 +4,58 @@
   const DRAFT = 'stedman.checkout';
   const readDraft = () => { try { return JSON.parse(sessionStorage.getItem(DRAFT)); } catch (e) { return null; } };
   const writeDraft = d => { try { sessionStorage.setItem(DRAFT, JSON.stringify(d)); } catch (e) {} };
-  const accountTag = () => store.mode() + ':' + (store.mode() === 'trade' ? store.state.trade.gstin : '');
-  const draftBuyer = () => { const d = readDraft(); return d && d.account === accountTag() ? d.buyer : null; };
   const trade = () => store.mode() === 'trade';
+  const accountTag = () => store.mode() + ':' + (trade() ? store.state.trade.gstin : store.state.customer ? store.state.customer.id : '');
+  // A guest's typed details carry over if they sign in part way, never the other way round.
+  const draftBuyer = () => { const d = readDraft(); return d && (d.account === accountTag() || (!trade() && d.account === 'retail:')) ? d.buyer : null; };
 
   const field = (name, label, value, attrs, wide) => '<label' + (wide ? ' class="wide"' : '') + '>' + label + '<input name="' + name + '" value="' + esc(value || '') + '" ' + (attrs || '') + '></label>';
   const steps = current => '<ol class="steps" aria-label="Order progress">' + ['Cart', 'Delivery', 'Payment', 'Confirmation'].map((s, i) => '<li' + (i === current ? ' aria-current="step"' : '') + '>' + s + '</li>').join('') + '</ol>';
   const emptyCart = () => SP.empty('cart', 'Your cart is empty', 'Add a product before checking out.', '<a class="btn" href="products.html">Browse products</a>');
   const orderItems = lines => '<ul>' + lines.map(l => '<li class="sum" style="padding:6px 0"><span>' + l.qty + ' × ' + esc(l.name) + '<br><span class="small muted">' + esc(l.packLabel) + '</span></span><span>' + money(l.unit * l.qty) + '</span></li>').join('') + '</ul>';
+
+  // Coupons apply to retail carts only. The same box sits on the cart and checkout pages.
+  function couponBox(el) {
+    if (!el) return;
+    if (trade() || !store.count()) { el.innerHTML = ''; return; }
+    const code = store.state.coupon, typed = ($('input', el) || {}).value || '';
+    if (code) {
+      const rule = SP.shop.data.coupons.find(c => c.code === code && c.active);
+      el.innerHTML = '<div class="row between"><p class="small" style="margin:0">' + (store.totals().coupon === code ? 'Coupon <strong>' + esc(code) + '</strong> applied.' :
+        'Coupon <strong>' + esc(code) + '</strong> does not apply to this cart' + (rule && rule.min ? '. It needs items worth at least ' + money(rule.min) + '.' : '.')) +
+        '</p><button type="button" class="btn ghost" data-coupon-remove>Remove<span class="sr-only"> coupon ' + esc(code) + '</span></button></div>';
+      return;
+    }
+    const samples = SP.shop.data.coupons.filter(c => c.sample && c.active).map(c => c.code);
+    el.innerHTML = '<form novalidate data-coupon><label for="coupon-code">Coupon code</label><div class="coupon-row"><input id="coupon-code" name="code" value="' + esc(typed) + '" autocomplete="off" autocapitalize="characters" maxlength="30"><button type="submit" class="btn secondary">Apply</button></div>' +
+      (samples.length ? '<p class="small muted" style="margin:4px 0 0">Sample code to try: ' + esc(samples.join(', ')) + '</p>' : '') + '</form>';
+  }
+  function couponEvents(root) {
+    root.addEventListener('submit', e => {
+      const f = e.target.closest('[data-coupon]');
+      if (!f) return;
+      e.preventDefault();
+      const error = store.applyCoupon(f.elements.code.value);
+      if (error) { SP.errors(f, { code: error }); return; }
+      SP.toast('Coupon applied');
+      const next = $('[data-coupon-remove]', root);
+      if (next) next.focus();
+    });
+    root.addEventListener('click', e => {
+      if (!e.target.closest('[data-coupon-remove]')) return;
+      store.removeCoupon();
+      const next = $('#coupon-code', root);
+      if (next) { next.value = ''; next.focus(); }
+    });
+  }
+
+  // What a saved order says about delivery. Orders without a stored fee follow the cart summary's wording.
+  const deliveryText = o => typeof o.delivery === 'number' ? (o.delivery ? money(o.delivery) : 'Free') : o.subtotal > SP.shop.data.shipping.freeOver ? 'Free' : 'Confirmed with order';
+  const sumRow = (label, value) => '<div class="sum"><span>' + label + '</span><span>' + value + '</span></div>';
+  const orderTotals = o => sumRow('Subtotal', money(o.subtotal)) +
+    (o.discount ? sumRow('Coupon ' + esc(o.coupon || ''), '−' + money(o.discount)) : '') +
+    (o.mode === 'trade' ? sumRow('GST ' + Math.round(o.gst / o.subtotal * 100) + '% (to be confirmed)', money(o.gst)) : sumRow('Delivery', deliveryText(o))) +
+    '<div class="sum total"><span>Total</span><span>' + money(o.total) + '</span></div>';
 
   const kitList = () => '<div class="grid">' + SP.kits.map(k => {
     const rows = k.lines.map(([p, pk]) => ({ p: SP.product(p), k: SP.product(p).packs.find(x => x.id === pk) }));
@@ -74,37 +118,76 @@
     const root = $('#cart-page');
     const draw = () => {
       if (!store.count()) { root.innerHTML = emptyCart(); return; }
-      root.innerHTML = steps(0) + '<div class="two-col"><ul>' + SP.lineList() + '</ul><aside class="card stack"><h2 style="font-size:1.1rem">Order summary</h2>' + SP.summary(store.totals(), store.mode()) + '<a class="btn block" href="checkout.html">Checkout</a><a class="btn ghost" href="products.html">Continue shopping</a></aside></div>';
+      const typed = ($('#coupon-code', root) || {}).value;
+      root.innerHTML = steps(0) + '<div class="two-col"><ul>' + SP.lineList() + '</ul><aside class="card stack"><h2 style="font-size:1.1rem">Order summary</h2><div id="coupon"></div>' + SP.summary(store.totals(), store.mode()) + '<a class="btn block" href="checkout.html">Checkout</a><a class="btn ghost" href="products.html">Continue shopping</a></aside></div>';
+      couponBox($('#coupon'));
+      if (typed && $('#coupon-code', root)) $('#coupon-code', root).value = typed;
     };
+    couponEvents(root);
     store.subscribe(draw);
     draw();
   };
+
+  const ADDRESS = ['contact', 'phone', 'street', 'city', 'pin'];
+  const sameAddress = (a, b) => ADDRESS.every(k => String(a[k] || '').trim() === String(b[k] || '').trim());
 
   SP.pages.checkout = () => {
     const root = $('#checkout');
     if (!store.count()) { root.innerHTML = emptyCart(); return; }
     const account = trade() ? store.state.trade : {};
-    const v = Object.assign({ name: account.name, gstin: account.gstin, licence: account.licence, phone: account.phone, email: account.email }, draftBuyer());
-    root.innerHTML = steps(1) + '<div class="two-col"><form id="delivery" class="card stack" novalidate><h2>' + (trade() ? 'Business and delivery details' : 'Delivery details') + '</h2><p class="small muted">Prototype: these details stay in this browser and are not sent anywhere.</p><div class="fields">' +
+    const profile = !trade() && store.profile();
+    const saved = profile ? store.addresses() : [];
+    const own = profile ? { contact: profile.name, phone: profile.phone, email: profile.email } : {};
+    const draft = draftBuyer();
+    const first = saved.find(a => a.isDefault || a.default) || saved[0];
+    const v = Object.assign({ name: account.name, gstin: account.gstin, licence: account.licence, phone: account.phone, email: account.email }, own, draft ? null : first, draft);
+    const picked = saved.find(a => sameAddress(a, v));
+    const choice = (id, html, on) => '<label class="option"><input type="radio" name="saved" value="' + esc(id) + '"' + (on ? ' checked' : '') + '><span class="address">' + html + '</span></label>';
+    const signIn = trade() || profile ? '' : '<p class="small">Checking out as a guest. <a class="signin" href="login.html?next=checkout.html">Sign in</a> to use saved addresses (optional).</p>';
+    const picker = saved.length ? '<fieldset class="stack"><legend>Saved addresses</legend>' + saved.map(a => choice(a.id, esc(a.contact) + ', ' + esc(a.phone) + '<br><span class="small muted">' + esc(a.street) + ', ' + esc(a.city) + ' ' + esc(a.pin) + '</span>', a === picked)).join('') + choice('', 'Use a new address', !picked) + '</fieldset>' : '';
+    root.innerHTML = steps(1) + '<div class="two-col"><form id="delivery" class="card stack" novalidate><h2>' + (trade() ? 'Business and delivery details' : 'Delivery details') + '</h2><p class="small muted">Prototype: these details stay in this browser and are not sent anywhere.</p>' + signIn + picker + '<div class="fields">' +
       (trade() ? field('name', 'Business name', v.name, 'autocomplete="organization"', true) + field('gstin', 'GSTIN', v.gstin, 'maxlength="15"') + field('licence', 'Drug licence number', v.licence) : '') +
       field('contact', 'Contact person', v.contact, 'autocomplete="name"') + field('phone', 'Mobile number', v.phone, 'type="tel" autocomplete="tel"') + field('email', 'Email (optional)', v.email, 'type="email" autocomplete="email"', true) +
       field('street', 'Street address', v.street, 'autocomplete="street-address"', true) + field('city', 'City and state', v.city, 'autocomplete="address-level2"') + field('pin', 'PIN code', v.pin, 'inputmode="numeric" maxlength="6" autocomplete="postal-code"') +
-      '</div><button class="btn" type="submit">Continue to payment</button></form><aside class="card stack"><h2 style="font-size:1.1rem">Your order</h2><div class="stack" id="order-summary"></div><a class="btn ghost" href="cart.html">Edit cart</a></aside></div>';
+      '</div><p class="small muted" id="pin-note" role="status"></p>' +
+      (profile ? '<label class="check"><input type="checkbox" name="save" value="1"' + (saved.length ? '' : ' checked') + '>Save this address to my account</label>' : '') +
+      '<button class="btn" type="submit">Continue to payment</button></form><aside class="card stack"><h2 style="font-size:1.1rem">Your order</h2><div class="stack" id="order-summary"></div><div id="coupon"></div><a class="btn ghost" href="cart.html">Edit cart</a></aside></div>';
     const form = $('#delivery');
     // The cart drawer works on this page too: redraw only the summary, so typed details stay.
     const summary = () => {
       if (!store.count()) { root.innerHTML = emptyCart(); return; }
-      if ($('#order-summary')) $('#order-summary').innerHTML = orderItems(store.lines()) + SP.summary(store.totals(), store.mode());
+      if (!$('#order-summary')) return;
+      $('#order-summary').innerHTML = orderItems(store.lines()) + SP.summary(store.totals(), store.mode());
+      couponBox($('#coupon'));
     };
     store.subscribe(summary);
     summary();
-    form.addEventListener('input', () => writeDraft({ account: accountTag(), buyer: SP.values(form) }));
+    couponEvents($('#coupon').parentNode);
+    const pinNote = () => {
+      const pin = form.elements.pin.value.trim();
+      $('#pin-note').textContent = /^[1-9]\d{5}$/.test(pin) ? 'PIN ' + pin + (store.delivers(pin) ? ' is inside' : ' is outside') + ' the sample delivery area.' : '';
+    };
+    // The address choice and the save box are not part of the order.
+    const buyer = () => { const b = SP.values(form); delete b.saved; delete b.save; return b; };
+    const keep = () => writeDraft({ account: accountTag(), buyer: buyer() });
+    pinNote();
+    form.addEventListener('input', () => { keep(); pinNote(); });
+    form.addEventListener('change', e => {
+      if (e.target.name !== 'saved') return;
+      const a = saved.find(x => x.id === e.target.value) || { contact: own.contact, phone: own.phone };
+      ADDRESS.forEach(k => { form.elements[k].value = a[k] || ''; });
+      SP.errors(form, {});
+      keep(); pinNote();
+    });
     form.addEventListener('submit', e => {
       e.preventDefault();
       const keys = (trade() ? ['name', 'gstin', 'licence'] : []).concat(['contact', 'phone', 'email', 'street', 'city', 'pin']);
       if (!SP.check(form, keys)) return;
-      writeDraft({ account: accountTag(), buyer: SP.values(form), ready: true });
-      e.target.querySelector('[type=submit]').classList.add('busy');
+      const b = buyer();
+      if (!store.delivers(b.pin.trim())) { SP.errors(form, { pin: 'Delivery is not available to this PIN code.' }); return; }
+      if (profile && form.elements.save.checked && !saved.some(a => sameAddress(a, b))) store.saveAddress(Object.fromEntries(ADDRESS.map(k => [k, b[k].trim()])));
+      writeDraft({ account: accountTag(), buyer: b, ready: true });
+      form.querySelector('[type=submit]').classList.add('busy');
       location.href = 'payment.html';
     });
   };
@@ -113,11 +196,11 @@
     const root = $('#payment');
     if (!store.count()) { root.innerHTML = emptyCart(); return; }
     const draft = readDraft();
-    if (!draft || !draft.ready || draft.account !== accountTag() || Object.keys(SP.validate(draft.buyer, ['contact', 'phone', 'street', 'city', 'pin'])).length) { location.replace('checkout.html'); return; }
+    if (!draft || !draft.ready || draft.account !== accountTag() || Object.keys(SP.validate(draft.buyer, ADDRESS)).length || !store.delivers(String(draft.buyer.pin).trim())) { location.replace('checkout.html'); return; }
     const b = draft.buyer;
     const methods = trade()
       ? [['NEFT / RTGS', 'Bank details are sent with the order confirmation'], ['30-day trade credit', 'Subject to approval of your credit limit'], ['UPI', 'Pay from any UPI app']]
-      : [['UPI', 'Pay from any UPI app'], ['Card', 'Card details are not collected in this prototype'], ['Cash on delivery', 'Pay when the order arrives']];
+      : [['UPI', 'Pay from any UPI app'], ['Card', 'Card details are not collected in this prototype'], ['Net banking', 'No bank is chosen and no login details are collected in this prototype'], ['Wallet', 'No wallet details are collected in this prototype'], ['Cash on delivery', 'Pay when the order arrives']];
     root.innerHTML = steps(2) + '<div class="two-col"><form id="pay" class="card stack" novalidate><h2>Payment</h2><div class="alert warn">No payment is taken. This step records your choice only.</div><fieldset class="stack"><legend>Payment method</legend>' +
       methods.map(([name, note]) => '<label class="option"><input type="radio" name="method" value="' + name + '"><span>' + name + '<br><span class="small muted">' + note + '</span></span></label>').join('') +
       '</fieldset><button class="btn" type="submit" id="place"></button></form><aside class="card stack"><h2 style="font-size:1.1rem">Deliver to</h2><p>' + esc(b.name || b.contact) + '<br>' + esc(b.street) + '<br>' + esc(b.city) + ' ' + esc(b.pin) + '<br>' + esc(b.phone) + '</p><a class="btn ghost" href="checkout.html">Change</a><div id="pay-summary"></div></aside></div>';
@@ -139,7 +222,7 @@
       f.querySelector('[type=submit]').classList.add('busy');
       placed = true;
       const order = store.placeOrder(b, method);
-      if (!order) return;
+      if (!order) { root.innerHTML = SP.empty('cart', 'These items are out of stock', 'No order was placed.', '<a class="btn" href="products.html">Browse products</a>'); return; }
       try { sessionStorage.removeItem(DRAFT); } catch (err) {}
       location.replace('confirmation.html?id=' + order.id);
     });
@@ -151,10 +234,37 @@
     const root = $('#confirmation'), o = store.order(SP.param('id'));
     if (!o) { root.innerHTML = notFound(); return; }
     root.innerHTML = steps(3) + '<div class="card stack" style="max-width:680px;margin:0 auto"><span class="badge ok">Order saved</span><h1>Thank you. Order #' + esc(o.id) + '</h1><p class="muted">This is a prototype: the order is saved in this browser only, and nothing has been sent, charged or dispatched.</p>' + orderItems(o.lines) +
-      '<div class="sum total"><span>Total</span><span>' + money(o.total) + '</span></div><p class="small">Payment choice: ' + esc(o.payment) + '</p><div class="row"><a class="btn" href="order.html?id=' + o.id + '">Track and view invoice</a><a class="btn secondary" href="products.html">Continue shopping</a></div></div>';
+      '<div class="stack">' + orderTotals(o) + '</div><p class="small">Payment choice: ' + esc(o.payment || 'Not recorded') + '</p><div class="row"><a class="btn" href="order.html?id=' + o.id + '">Track and view invoice</a><a class="btn secondary" href="products.html">Continue shopping</a></div></div>';
   };
 
-  const statusBadge = o => '<span class="badge ' + (o.status === 'Delivered' ? 'ok' : o.status === 'In transit' ? '' : 'warn') + '">' + esc(o.status) + '</span>' + (o.sample ? ' <span class="badge plain">Sample order</span>' : '');
+  const stopped = s => s === 'Cancelled' || s === 'Refunded';
+  // Cancelled and refunded orders show what happened; others show the usual path with recorded dates.
+  function trackSteps(o) {
+    const history = o.history || [];
+    if (stopped(o.status)) {
+      const list = [{ status: 'Received', date: o.date }].concat(history.filter((h, i) => i || h.status !== 'Received'));
+      if (list[list.length - 1].status !== o.status) list.push({ status: o.status });
+      return list.map((h, i) => ({ status: h.status, date: h.date, done: true, current: i === list.length - 1 }));
+    }
+    const flow = SP.statuses.filter(s => !stopped(s)), at = Math.max(0, flow.indexOf(o.status));
+    return flow.map((s, i) => {
+      const hit = history.filter(h => h.status === s).pop();
+      return { status: s, date: i > at ? '' : hit ? hit.date : i === 0 ? o.date : '', done: i <= at, current: i === at };
+    });
+  }
+  const timeline = o => '<ol class="timeline">' + trackSteps(o).map(t => '<li' + (t.done ? ' class="done"' : '') + '>' + esc(t.status) + (t.current ? ' <span class="small muted">(current)</span>' : t.done ? '' : '<span class="sr-only"> (not yet)</span>') + (t.date ? '<br><span class="small muted">' + esc(t.date) + '</span>' : '') + '</li>').join('') + '</ol>';
+  function refundDetails(o) {
+    const r = o.refund;
+    if (!r && !stopped(o.status)) return '';
+    const d = typeof r === 'object' && r ? r : typeof r === 'number' ? { amount: r } : { note: r };
+    const hit = (o.history || []).filter(h => h.status === 'Refunded').pop();
+    const rows = r ? [['Amount', d.amount != null && d.amount !== '' && !isNaN(d.amount) ? money(Number(d.amount)) : d.amount], ['Date', d.date || (hit && hit.date)], ['Method', d.method], ['Reference', d.reference || d.ref], ['Reason', d.reason], ['Note', d.note]].filter(x => x[1]) : [];
+    return '<div class="alert warn" id="refund"><h2 style="font-size:1.1rem">' + (r || o.status === 'Refunded' ? 'Refund details' : 'Order cancelled') + '</h2>' +
+      (rows.length ? '<dl class="facts-list small">' + rows.map(([k, val]) => '<dt>' + k + '</dt><dd>' + esc(val) + '</dd>').join('') + '</dl>' : '<p class="small">' + (o.status === 'Refunded' ? 'Refund details have not been recorded.' : 'No refund is recorded.') + '</p>') +
+      '<p class="small" style="margin:8px 0 0">Prototype: no money is taken or returned.</p></div>';
+  }
+
+  const statusBadge = o => '<span class="badge ' + (o.status === 'Delivered' ? 'ok' : o.status === 'In transit' ? '' : o.status === 'Refunded' ? 'plain' : 'warn') + '">' + esc(o.status) + '</span>' + (o.sample ? ' <span class="badge plain">Sample order</span>' : '');
   const reorder = id => {
     const r = store.reorder(id);
     if (!r) return;
@@ -167,11 +277,12 @@
   SP.pages.orders = () => {
     let status = 'All', query = '';
     const list = $('#order-list');
+    $('#order-filters').innerHTML = ['All'].concat(SP.statuses).map(s => '<button type="button" data-status="' + s + '">' + s + '</button>').join('');
     const draw = () => {
       const all = store.orders();
       const hits = all.filter(o => (status === 'All' || o.status === status) && (o.id + ' ' + o.lines.map(l => l.name).join(' ')).toLowerCase().includes(query));
       $('#order-count').textContent = hits.length + ' order' + (hits.length === 1 ? '' : 's');
-      list.innerHTML = hits.map(o => '<article class="card stack"><div class="row between"><div><h3 style="margin:0">Order #' + esc(o.id) + '</h3><span class="small muted">' + esc(o.date) + '</span></div><div class="row">' + statusBadge(o) + '</div></div><p class="small" style="margin:0">' + o.lines.map(l => l.qty + ' × ' + esc(l.name)).join(', ') + '</p><div class="row between"><strong>' + money(o.total) + '</strong><div class="row"><a class="btn secondary" href="order.html?id=' + o.id + '">View<span class="sr-only"> order ' + esc(o.id) + '</span></a><button type="button" class="btn" data-reorder="' + o.id + '">Reorder<span class="sr-only"> ' + esc(o.id) + '</span></button></div></div></article>').join('') ||
+      list.innerHTML = hits.map(o => '<article class="card stack"><div class="row between"><div><h3 style="margin:0">Order #' + esc(o.id) + '</h3><span class="small muted">' + esc(o.date) + '</span></div><div class="row">' + statusBadge(o) + '</div></div><p class="small" style="margin:0">' + o.lines.map(l => l.qty + ' × ' + esc(l.name)).join(', ') + '</p>' + (o.mode === 'trade' ? '' : '<p class="small muted" style="margin:0">Delivery: ' + deliveryText(o) + (o.discount ? ' · Coupon ' + esc(o.coupon || '') + ' −' + money(o.discount) : '') + '</p>') + '<div class="row between"><strong>' + money(o.total) + '</strong><div class="row"><a class="btn secondary" href="order.html?id=' + o.id + '">View<span class="sr-only"> order ' + esc(o.id) + '</span></a><button type="button" class="btn" data-reorder="' + o.id + '">Reorder<span class="sr-only"> ' + esc(o.id) + '</span></button></div></div></article>').join('') ||
         (all.length ? SP.empty('search', 'No orders match', 'Change the search or the status filter.') : SP.empty('box', 'No orders yet', 'Orders you place in this browser appear here.', '<a class="btn" href="products.html">Browse products</a>'));
       $$('[data-status]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.status === status)); b.className = 'btn ' + (b.dataset.status === status ? '' : 'secondary'); });
     };
@@ -191,16 +302,14 @@
   SP.pages.order = () => {
     const root = $('#order'), o = store.order(SP.param('id'));
     if (!o) { root.innerHTML = notFound(); return; }
-    const flow = ['Received', 'Confirmed', 'Dispatched', 'Delivered'];
-    const reached = { Received: 0, 'In transit': 2, Delivered: 3 }[o.status] || 0;
     const isTrade = o.mode === 'trade', b = o.buyer || {};
     const billTo = o.buyer ? [b.name || b.contact, b.street, (b.city || '') + ' ' + (b.pin || ''), b.gstin && 'GSTIN ' + b.gstin, b.licence && 'Drug licence ' + b.licence] : [o.sample ? 'Sample account (no real customer)' : 'Customer details were not saved'];
-    root.innerHTML = '<div class="row between no-print"><h1>Order #' + esc(o.id) + '</h1><div class="row">' + statusBadge(o) + '</div></div>' +
+    root.innerHTML = '<div class="row between no-print"><h1>Order #' + esc(o.id) + '</h1><div class="row">' + statusBadge(o) + '</div></div>' + refundDetails(o) +
       '<div class="two-col"><section class="card stack" id="invoice"><div class="row between"><h2 style="margin:0">' + (isTrade ? 'Invoice preview' : 'Order receipt') + '</h2><span class="badge warn">' + (o.sample ? 'Sample, ' : 'Prototype, ') + 'not a valid tax invoice</span></div>' +
       '<div class="fields small"><div><strong>' + SP.company.name + '</strong><br>' + SP.company.address + (isTrade ? '<br>GSTIN ' + SP.company.gstin + ' (to be confirmed)' : '') + '</div><div><strong>Bill to</strong><br>' + billTo.filter(x => x && x.trim()).map(esc).join('<br>') + '</div><div><strong>Reference</strong> ' + esc(o.id) + '<br><strong>Date</strong> ' + esc(o.date) + '<br><strong>Payment</strong> ' + esc(o.payment || 'Not recorded') + '</div></div>' +
       '<div class="table-wrap"><table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' + o.lines.map(l => '<tr><td>' + esc(l.name) + '<br><span class="small muted">' + esc(l.packLabel) + (isTrade ? ' · HSN ' + esc((SP.product(l.productId) || {}).hsn || 'not provided') : '') + '</span></td><td class="num">' + l.qty + '</td><td class="num">' + money(l.unit) + '</td><td class="num">' + money(l.unit * l.qty) + '</td></tr>').join('') + '</tbody></table></div>' +
-      '<div class="stack" style="margin-left:auto;width:min(100%,280px)"><div class="sum"><span>Subtotal</span><span>' + money(o.subtotal) + '</span></div>' + (isTrade ? '<div class="sum"><span>GST ' + Math.round(o.gst / o.subtotal * 100) + '% (to be confirmed)</span><span>' + money(o.gst) + '</span></div>' : '') + '<div class="sum total"><span>Total</span><span>' + money(o.total) + '</span></div></div></section>' +
-      '<aside class="stack no-print"><div class="card"><h2 style="font-size:1.1rem">Tracking</h2><ol class="timeline">' + flow.map((s, i) => '<li' + (i <= reached ? ' class="done"' : '') + '>' + s + (i === reached ? ' <span class="small muted">(current)</span>' : i > reached ? '<span class="sr-only"> (not yet)</span>' : '') + '</li>').join('') + '</ol><p class="small muted">' + (o.sample ? 'Sample status for demonstration.' : 'Courier tracking is not connected, so this stays at the recorded status.') + '</p></div>' +
+      '<div class="stack" style="margin-left:auto;width:min(100%,280px)">' + orderTotals(o) + '</div></section>' +
+      '<aside class="stack no-print"><div class="card"><h2 style="font-size:1.1rem">Tracking</h2>' + timeline(o) + '<p class="small muted">' + (o.sample ? 'Sample status for demonstration.' : 'Courier tracking is not connected, so this stays at the recorded status.') + '</p></div>' +
       '<div class="card stack"><button type="button" class="btn" data-reorder="' + o.id + '">Reorder</button><button type="button" class="btn secondary" id="print">' + SP.icon('print') + 'Print or save PDF</button><button type="button" class="btn secondary" id="copy">Copy reference</button><a class="btn ghost" href="orders.html">All orders</a></div></aside></div>';
     $('#print').addEventListener('click', () => window.print());
     $('#copy').addEventListener('click', () => {

@@ -238,3 +238,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 [data-icon]{display:inline-block;width:20px;height:20px}
 @media print{body{padding:0}.utility,header.site,footer,.bottom-nav,dialog,.toast,.skip,.no-print{display:none!important}main .wrap{max-width:none;padding:0!important}.two-col{display:block}#invoice{border:0;padding:0}#invoice .table-wrap{overflow:visible}}
+
+/* Sign-in link in the header: icon only on small screens. */
+header.site .account[data-customer]{white-space:nowrap}
+@media(max-width:899px){header.site .account[data-customer]{display:inline-flex;padding:0 10px}header.site .account[data-customer] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.badge+.badge{margin-left:var(--s2)}
+.chat[hidden]{display:none}
+/* Smallest phones: four header buttons leave less room for the name. */
+@media(max-width:359px){header.site .bar{gap:0}header.site .brand{margin-right:auto;gap:4px}header.site .brand .mark{width:30px;height:auto}header.site .brand small{display:none}header.site .brand{font-size:1rem}header.site .icon-btn,header.site .account[data-customer]{min-width:40px;width:40px;padding:0;justify-content:center}}
