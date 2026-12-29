@@ -19,16 +19,44 @@
   const can = screen => !!role() && (!ROLES[role()].screens || ROLES[role()].screens.includes(screen));
 
   /* ---------- Small helpers ---------- */
-  // Cells are HTML, so callers escape any text they put in them.
-  const table = (heads, rows, numeric) => '<div class="table-wrap"><table class="stackable"><thead><tr>' + heads.map((h, i) => '<th' + ((numeric || []).includes(i) ? ' class="num"' : '') + '>' + h + '</th>').join('') + '</tr></thead><tbody>' +
-    rows.map(r => '<tr>' + r.map((c, i) => '<td data-label="' + esc(heads[i]) + '"' + ((numeric || []).includes(i) ? ' class="num"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  // Icon paths from Lucide (lucide.dev), ISC licence.
+  SP.addIcons({
+    dashboard: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+    chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    swap: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/>',
+    clipboard: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><path d="M7.5 7.5h.01"/>',
+    truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+    star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+    logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
+    external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    eyeoff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+    chev: '<path d="m9 18 6-6-6-6"/>',
+    back: '<path d="m15 18-6-6 6-6"/>',
+    rupee: '<path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/>',
+    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>'
+  });
+  const icon = SP.icon;
+  // Cells are HTML, so callers escape any text they put in them. attrs adds attributes to each row.
+  const table = (heads, rows, numeric, attrs) => {
+    const cls = i => ((numeric || []).includes(i) ? ' class="num"' : heads[i] === 'Actions' ? ' class="act"' : '');
+    return '<div class="table-wrap"><table class="stackable"><thead><tr>' + heads.map((h, i) => '<th scope="col"' + cls(i) + '>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map((r, n) => '<tr' + (attrs ? ' ' + attrs[n] : '') + '>' + r.map((c, i) => '<td data-label="' + esc(heads[i]) + '"' + cls(i) + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+  };
   const options = (list, chosen) => list.map(([v, label]) => '<option value="' + esc(v) + '"' + (String(v) === String(chosen) ? ' selected' : '') + '>' + esc(label) + '</option>').join('');
   const input = (name, label, value, attrs) => '<label>' + label + '<input name="' + name + '" value="' + esc(value) + '" ' + (attrs || '') + '></label>';
   const area = (name, label, value, attrs) => '<label class="wide">' + label + '<textarea name="' + name + '" ' + (attrs || '') + '>' + esc(value) + '</textarea></label>';
   const button = (act, id, label, cls) => '<button type="button" class="btn ' + (cls || 'secondary') + '" data-act="' + act + '" data-id="' + esc(id) + '">' + label + '</button>';
-  const card = (title, body) => '<section class="card stack">' + (title ? '<h2>' + title + '</h2>' : '') + body + '</section>';
+  const card = (title, body, extra) => '<section class="card stack">' + (title ? '<div class="adm-card-head"><h2>' + title + '</h2>' + (extra || '') + '</div>' : '') + body + '</section>';
   const badge = (text, cls) => '<span class="badge ' + (cls || '') + '">' + esc(text) + '</span>';
-  const statusBadge = s => badge(s, s === 'Delivered' ? 'ok' : s === 'Cancelled' || s === 'Refunded' ? 'warn' : '');
+  const statusBadge = s => badge(s, 'dot ' + (s === 'Delivered' ? 'ok' : s === 'Cancelled' ? 'danger' : s === 'Refunded' ? 'warn' : s === 'Received' ? 'new' : ''));
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+  const link = (to, label, cls) => '<a class="btn ' + (cls || 'secondary') + '" href="#' + to + '">' + label + '</a>';
+  // A search box, optional filter and a running count above a table. The search is typed by staff, so it is only ever read as text.
+  const search = (label, value, attrs) => '<label class="search-box adm-search"><span class="sr-only">' + label + '</span>' + icon('search') + '<input type="search" placeholder="' + label + '" value="' + esc(value || '') + '" ' + attrs + '></label>';
+  const none = (title, text) => '<div class="empty" data-none hidden>' + icon('search') + '<h2>' + title + '</h2><p class="muted">' + text + '</p></div>';
   const find = id => SP.allProducts.find(p => p.id === id);
   const retailPacks = p => p.packs.filter(k => k.mrp != null);
   const orderLink = o => '<a href="#order/' + encodeURIComponent(o.id) + '">' + esc(o.id) + '</a>' + (o.sample ? ' ' + badge('Sample', 'plain') : '');
@@ -150,23 +178,63 @@
 
   /* ---------- Screens ---------- */
   const view = {};
+  // What a screen adds to the page heading: its own title (text), a line under it and buttons (HTML), and a way back.
+  let page = {};
   let importText = '', report = { from: '', to: '', samples: true }, orderFilter = { status: '', q: '' }, reviewTab = 'pending', customerQuery = '', seoPage = 'home', seoProduct = '';
+  const OPEN = ['Received', 'Confirmed', 'Packed'];
 
   const sampleButton = () => button('seed', '', 'Load sample orders');
+  const tile = (label, value, ico, to) => (to ? '<a class="adm-tile" href="#' + to + '">' : '<div class="adm-tile">') + '<span class="adm-tile-ico">' + icon(ico) + '</span><span class="adm-tile-label">' + label + '</span><strong>' + value + '</strong>' + (to ? '<span class="adm-tile-go">Open' + icon('chev') + '</span></a>' : '</div>');
+  const section = (title, help, body) => '<section class="card stack"><div><h2>' + title + '</h2>' + (help ? '<p class="small muted">' + help + '</p>' : '') + '</div>' + body + '</section>';
+  const toolbar = (label, picks, total, noun) => '<div class="adm-toolbar">' + search(label, '', 'data-filter') + '<label class="adm-pick"><span class="sr-only">Show</span><select data-filter>' + options(picks, '') + '</select></label>' +
+    '<p class="adm-count small muted" data-count role="status">' + total + ' of ' + total + ' ' + noun + '</p></div>';
+
+  // One series of bars drawn with CSS. Every bar is also a list item that states its figures, and the line under the chart repeats the one pointed at.
+  const niceMax = v => { const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+  function dayChart(days) {
+    const top = niceMax(Math.max(...days.map(d => d.net)));
+    const say = d => d.date + ': ' + money(sum([d], x => x.net)) + ' from ' + count(d.orders, 'order');
+    const total = 'Total ' + money(sum(days, d => d.net)) + ' from ' + count(days.reduce((s, d) => s + d.orders, 0), 'order');
+    return '<div class="adm-chart"><div class="adm-plot"><div class="adm-axis" aria-hidden="true"><span>' + money(top) + '</span><span>' + money(top / 2) + '</span><span>' + money(0) + '</span></div>' +
+      '<ol class="adm-bars' + (days.length > 8 ? ' dense' : '') + '">' + days.map(d => '<li data-tip="' + esc(say(d)) + '"><span class="adm-bar" style="height:' + (d.net ? Math.max(2, Math.round(d.net / top * 100)) : 0) + '%"></span><span class="sr-only">' + esc(say(d)) + '</span><span class="adm-x" aria-hidden="true">' + esc(d.date.slice(0, 6)) + '</span></li>').join('') + '</ol></div>' +
+      '<p class="adm-readout small" data-default="' + esc(total) + '">' + esc(total) + '</p></div>';
+  }
+  function lastDays(orders, n) {
+    const now = new Date(), days = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      days.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), date: String(d.getDate()).padStart(2, '0') + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(), orders: 0, net: 0, sample: false });
+    }
+    orders.forEach(o => { const d = days.find(x => x.key === isoDay(o.date)); if (d) { d.orders++; d.net += net(o); d.sample = d.sample || !!o.sample; } });
+    return days;
+  }
 
   view.dashboard = () => {
-    const orders = retailOrders(), pending = shop.data.reviews.filter(r => r.status === 'pending').length;
-    const kpi = (label, value, to) => '<div class="card"><span class="small muted">' + label + '</span><strong>' + value + '</strong>' + (to ? '<a class="btn ghost" href="#' + to + '">Open<span class="sr-only"> ' + label + '</span></a>' : '') + '</div>';
-    let kpis = '';
-    if (can('reports')) kpis += kpi('Net sales', money(sum(orders, net)), 'reports');
-    if (can('orders')) kpis += kpi('Orders', orders.length, 'orders') + kpi('To fulfil', orders.filter(o => ['Received', 'Confirmed', 'Packed'].includes(o.status)).length, 'orders');
-    if (can('stock')) kpis += kpi('Low stock (under ' + LOW_STOCK + ')', SP.allProducts.filter(p => p.stock < LOW_STOCK).length, 'stock');
-    if (can('products')) kpis += kpi('Hidden products', SP.allProducts.filter(p => p.hidden).length, 'products');
-    if (can('reviews')) kpis += kpi('Reviews to approve', pending, 'reviews');
-    if (can('coupons')) kpis += kpi('Active coupons', shop.data.coupons.filter(c => c.active).length, 'coupons');
+    const orders = retailOrders(), products = SP.allProducts;
+    const open = orders.filter(o => OPEN.includes(o.status)).length, pending = shop.data.reviews.filter(r => r.status === 'pending').length;
+    const out = products.filter(p => p.stock < 1).length, low = products.filter(p => p.stock < LOW_STOCK).length;
+    page.sub = 'Signed in as ' + ROLES[role()].name + '.';
+    // The first four figures a role may see are the headline tiles; the others sit in a short list.
+    const figures = [['reports', 'Net sales', money(sum(orders, net)), 'rupee'], ['orders', 'Orders', orders.length, 'clipboard'], ['orders', 'To fulfil', open, 'box'], ['reviews', 'Reviews to approve', pending, 'star'],
+      ['coupons', 'Active coupons', shop.data.coupons.filter(c => c.active).length, 'tag'], ['stock', 'Low stock (under ' + LOW_STOCK + ')', low, 'alert'], ['products', 'Hidden products', products.filter(p => p.hidden).length, 'eyeoff']].filter(f => can(f[0]));
+    const todo = [['orders', open, count(open, 'order') + ' to confirm, pack or send', 'clipboard'], ['stock', out, count(out, 'product') + ' out of stock', 'alert'],
+      ['stock', low - out, count(low - out, 'product') + ' low on stock (under ' + LOW_STOCK + ' packs)', 'box'], ['reviews', pending, count(pending, 'review') + ' waiting for approval', 'star']].filter(t => can(t[0]) && t[1] > 0);
+    const row = (to, ico, text, value) => '<li><a href="#' + to + '">' + icon(ico) + '<span>' + text + '</span>' + (value == null ? '' : '<strong>' + value + '</strong>') + icon('chev') + '</a></li>';
+    const attention = card('Needs attention', todo.length ? '<ul class="adm-list">' + todo.map(t => row(t[0], t[3], t[2])).join('') + '</ul>' : '<p class="adm-clear">' + icon('check') + 'Nothing needs attention right now.</p>');
+    const glance = figures.length > 4 ? card('At a glance', '<ul class="adm-list">' + figures.slice(4).map(f => row(f[0], f[3], f[1], f[2])).join('') + '</ul>') : '';
+    const days = lastDays(orders, 14);
+    const chart = !can('reports') ? '' : card('Net sales, last 14 days', days.some(d => d.net > 0) ? dayChart(days) : SP.empty('chart', 'No sales in the last 14 days', 'Sales appear here after an order is placed in the shop.'),
+      (days.some(d => d.sample) ? badge('Includes sample orders', 'plain') : '') + '<a class="adm-more" href="#reports">Sales reports</a>');
+    const most = Math.max(1, ...SP.statuses.map(s => orders.filter(o => o.status === s).length));
+    const byStatus = !can('orders') || !orders.length ? '' : card('Orders by status', '<ul class="adm-hbars">' + SP.statuses.map(s => {
+      const n = orders.filter(o => o.status === s).length;
+      return '<li>' + statusBadge(s) + '<span class="adm-hbar" aria-hidden="true"><span style="width:' + Math.round(n / most * 100) + '%"></span></span><strong>' + n + '</strong></li>';
+    }).join('') + '</ul>');
     const recent = orders.slice().sort((a, b) => isoDay(b.date).localeCompare(isoDay(a.date))).slice(0, 5);
-    return '<div class="kpis">' + kpis + '</div>' +
-      (can('orders') ? card('Recent orders', (recent.length ? table(['Order', 'Date', 'Customer', 'Status', 'Total'], recent.map(o => [orderLink(o), esc(o.date), esc(buyerName(o)), statusBadge(o.status), money(o.total)]), [4]) : SP.empty('box', 'No orders yet', 'Place an order in the shop, or load sample orders.')) + '<div class="row">' + sampleButton() + '</div>') : '') +
+    const latest = !can('orders') ? '' : card('Recent orders', recent.length ? table(['Order', 'Date', 'Customer', 'Status', 'Total'], recent.map(o => [orderLink(o), esc(o.date), esc(buyerName(o)), statusBadge(o.status), money(o.total)]), [4])
+      : SP.empty('clipboard', 'No orders yet', 'Place an order in the shop, or load sample orders.', sampleButton()), recent.length ? '<a class="adm-more" href="#orders">All orders</a>' : '');
+    return '<div class="adm-tiles">' + figures.slice(0, 4).map(f => tile(f[1], f[2], f[3], f[0])).join('') + '</div>' +
+      '<div class="adm-cols' + (chart || latest ? '' : ' even') + '">' + (chart || latest ? '<div class="stack">' + chart + latest + '</div>' : '') + '<div class="stack">' + attention + byStatus + glance + '</div></div>' +
       '<p class="small muted">Figures come only from orders saved in this browser, including any marked Sample. Stock quantities are sample figures until Stedman supplies real ones.</p>';
   };
 
@@ -188,100 +256,130 @@
   }
 
   view.reports = () => {
-    const r = reportData(), live = r.orders.filter(o => !stopped(o)), top = Math.max(1, ...r.days.map(d => d.net));
-    const filters = '<form data-form="report" class="card fields no-print">' + input('from', 'From', report.from, 'type="date"') + input('to', 'To', report.to, 'type="date"') +
-      '<label class="check"><input type="checkbox" name="samples"' + (report.samples ? ' checked' : '') + '>Include sample orders</label><div class="row wide"><button class="btn">Show</button>' + sampleButton() + button('report-csv', '', 'Export CSV') + button('print', '', 'Print') + '</div></form>';
-    if (!r.orders.length) return filters + SP.empty('box', 'No orders in this range', 'Change the dates, or load sample orders.');
-    return filters + '<div class="kpis">' + [['Orders', r.orders.length], ['Net sales', money(sum(r.orders, net))], ['Average order', money(live.length ? Math.round(sum(live, net) / live.length * 100) / 100 : 0)], ['Refunded', money(sum(r.orders, o => (o.refund ? o.refund.amount : 0)))], ['Cancelled', r.orders.filter(o => o.status === 'Cancelled').length]]
-      .map(([k, v]) => '<div class="card"><span class="small muted">' + k + '</span><strong>' + v + '</strong></div>').join('') + '</div>' +
-      card('Sales by day', table(['Date', 'Orders', 'Net sales'], r.days.map(d => [esc(d.date) + '<span class="bar-line" style="width:' + Math.round(d.net / top * 100) + '%"></span>', d.orders, money(sum([d], x => x.net))]), [1, 2])) +
-      card('Sales by product', table(['Product', 'Packs sold', 'Value'], r.products.map(p => [esc(p.name), p.qty, money(p.value)]), [1, 2]) + '<p class="small muted">Product value is before coupons and delivery, and leaves out cancelled and refunded orders.</p>') +
-      card('Orders by status', table(['Status', 'Orders', 'Order value'], SP.statuses.map(s => [s, r.orders.filter(o => o.status === s)]).filter(x => x[1].length).map(([s, list]) => [statusBadge(s), list.length, money(sum(list, o => o.total))]), [1, 2]));
+    const r = reportData(), live = r.orders.filter(o => !stopped(o));
+    page.sub = 'Sales, products and order status for the dates you choose.';
+    page.actions = sampleButton() + button('report-csv', '', icon('download') + 'Export CSV') + button('print', '', icon('print') + 'Print');
+    const filters = '<form data-form="report" class="card adm-filter no-print">' + input('from', 'From', report.from, 'type="date"') + input('to', 'To', report.to, 'type="date"') +
+      '<label class="check"><input type="checkbox" name="samples"' + (report.samples ? ' checked' : '') + '>Include sample orders</label><button class="btn">Show</button></form>';
+    if (!r.orders.length) return filters + SP.empty('chart', 'No orders in this range', 'Change the dates, or load sample orders.', sampleButton());
+    const days = r.days.slice(0, 31).reverse();
+    return filters + '<div class="adm-tiles">' + tile('Orders', r.orders.length, 'clipboard') + tile('Net sales', money(sum(r.orders, net)), 'rupee') + tile('Average order', money(live.length ? Math.round(sum(live, net) / live.length * 100) / 100 : 0), 'chart') +
+      tile('Refunded', money(sum(r.orders, o => (o.refund ? o.refund.amount : 0))), 'swap') + tile('Cancelled', r.orders.filter(o => o.status === 'Cancelled').length, 'close') + '</div>' +
+      card('Sales by day', (days.length > 1 && days.some(d => d.net > 0) ? dayChart(days) + (r.days.length > 31 ? '<p class="small muted">The chart shows the latest 31 days with orders. The table lists them all.</p>' : '') : '') +
+        table(['Date', 'Orders', 'Net sales'], r.days.map(d => [esc(d.date), d.orders, money(sum([d], x => x.net))]), [1, 2]), r.orders.some(o => o.sample) ? badge('Includes sample orders', 'plain') : '') +
+      '<div class="adm-two">' + card('Sales by product', table(['Product', 'Packs sold', 'Value'], r.products.map(p => [esc(p.name), p.qty, money(p.value)]), [1, 2]) + '<p class="small muted">Product value is before coupons and delivery, and leaves out cancelled and refunded orders.</p>') +
+      card('Orders by status', table(['Status', 'Orders', 'Order value'], SP.statuses.map(s => [s, r.orders.filter(o => o.status === s)]).filter(x => x[1].length).map(([s, list]) => [statusBadge(s), list.length, money(sum(list, o => o.total))]), [1, 2])) + '</div>';
   };
 
-  view.products = () => '<div class="row"><a class="btn" href="#product/new">Add product</a></div>' +
-    card('', table(['Product', 'Brand', 'Segment', 'MRP', 'Shown in shop'], SP.allProducts.map(p => [
-      '<a href="#product/' + p.id + '">' + esc(p.name) + '</a>' + (p.offer ? ' ' + badge(p.offer, 'ok') : ''), esc(p.brand || '—'), esc(p.segment ? SP.segmentName(p.segment) : '—'),
-      retailPacks(p).map(k => money(k.mrp)).join(' / ') || '—', p.hidden ? badge('Hidden', 'warn') : badge('Shown', 'ok')])));
+  view.products = () => {
+    const list = SP.allProducts;
+    page.sub = count(list.length, 'product') + ', ' + list.filter(p => p.hidden).length + ' hidden from the shop.';
+    page.actions = link('product/new', icon('plus') + 'Add product', 'primary');
+    return '<div data-noun="products">' + toolbar('Search products', [['', 'All products'], ['shown', 'Shown in shop'], ['hidden', 'Hidden']], list.length, 'products') +
+      '<div class="card flush">' + table(['Product', 'Brand', 'Segment', 'MRP', 'Shown in shop', 'Actions'], list.map(p => [
+        '<a href="#product/' + p.id + '"><strong>' + esc(p.name) + '</strong></a>' + (p.offer ? ' ' + badge(p.offer, 'ok') : ''), esc(p.brand || '—'), esc(p.segment ? SP.segmentName(p.segment) : '—'),
+        retailPacks(p).map(k => money(k.mrp)).join(' / ') || '—', p.hidden ? badge('Hidden', 'dot warn') : badge('Shown', 'dot ok'), link('product/' + p.id, 'Edit<span class="sr-only"> ' + esc(p.name) + '</span>', 'ghost')]), [3], list.map(p => 'data-tag="' + (p.hidden ? 'hidden' : 'shown') + '"')) +
+      none('No products match', 'Try another search or filter.') + '</div></div>';
+  };
 
   view.product = id => {
     const isNew = id === 'new', p = isNew ? { needs: [], packs: [] } : find(id);
-    if (!p) return SP.empty('box', 'Product not found', 'It may have been removed.', '<a class="btn" href="#products">All products</a>');
+    if (!p) return SP.empty('pill', 'Product not found', 'It may have been removed.', '<a class="btn" href="#products">All products</a>');
     const brands = SP.brands.concat(p.brand && !SP.brands.includes(p.brand) ? [p.brand] : []);
-    return '<p><a href="#products">Back to products</a></p><form data-form="product" data-id="' + esc(id) + '" class="card stack" novalidate><h2>' + (isNew ? 'New product' : esc(p.name)) + '</h2><div class="fields">' +
-      input('name', 'Name', p.name, 'required') +
-      (isNew ? input('id', 'Web address id (optional)', '', 'placeholder="made from the name"') + input('form', 'Form, such as Tablets', '') + input('ingredients', 'Ingredients, separated by ;', '') : '') +
-      '<label>Brand<select name="brand">' + options([['', 'No brand']].concat(brands.map(b => [b, b])), p.brand || '') + '</select></label>' +
-      '<label>Segment<select name="segment">' + options([['', 'Not stated']].concat(SP.segments.map(s => [s.id, s.name])), p.segment || '') + '</select></label>' +
-      (isNew ? input('pack', 'Pack label, such as 100 ml bottle', '') + input('mrp', 'MRP (₹)', '', 'type="number" min="0.01" step="0.01"') + input('stock', 'Stock (packs)', 0, 'type="number" min="0" step="1"')
+    page.title = isNew ? 'New product' : p.name;
+    page.back = ['products', 'Back to products'];
+    page.sub = isNew ? '' : p.hidden ? badge('Hidden from the shop', 'dot warn') : badge('Shown in the shop', 'dot ok');
+    return '<form data-form="product" data-id="' + esc(id) + '" class="adm-form" novalidate><div class="adm-cols"><div class="stack">' +
+      section('Basics', '', '<div class="fields">' + input('name', 'Name', p.name, 'required') +
+        (isNew ? input('id', 'Web address id (optional)', '', 'placeholder="made from the name"') + input('form', 'Form, such as Tablets', '') : '') +
+        '<label>Brand<select name="brand">' + options([['', 'No brand']].concat(brands.map(b => [b, b])), p.brand || '') + '</select></label>' +
+        '<label>Segment<select name="segment">' + options([['', 'Not stated']].concat(SP.segments.map(s => [s.id, s.name])), p.segment || '') + '</select></label></div>') +
+      section('Price and pack', '', '<div class="fields">' + (isNew ? input('pack', 'Pack label, such as 100 ml bottle', '') + input('mrp', 'MRP (₹)', '', 'type="number" min="0.01" step="0.01"') + input('stock', 'Stock (packs)', 0, 'type="number" min="0" step="1"')
         : retailPacks(p).map(k => input('mrp-' + k.id, 'MRP (₹), ' + esc(k.label), k.mrp, 'type="number" min="0.01" step="0.01"')).join('')) +
-      input('offer', 'Offer label (shown only, price unchanged)', p.offer || '', 'maxlength="30"') +
-      area('desc', 'Description', p.desc || '') + area('warnings', 'Warnings', p.warnings || '') + area('usage', 'Usage', p.usage || '') + area('storage', 'Storage', p.storage || '') +
-      '</div><p class="small muted">Enter only text approved by Stedman. Leave a field blank while approved text is awaited.</p>' +
-      '<fieldset><legend>Needs</legend><div class="row">' + SP.needs.map(n => '<label class="check"><input type="checkbox" name="need-' + n.id + '"' + (p.needs.includes(n.id) ? ' checked' : '') + '>' + esc(n.name) + '</label>').join('') + '</div></fieldset>' +
-      '<label class="check"><input type="checkbox" name="hidden"' + (p.hidden ? ' checked' : '') + '>Hide from the shop</label>' +
-      '<div class="row"><button class="btn">' + (isNew ? 'Add product' : 'Save changes') + '</button></div></form>';
+        input('offer', 'Offer label (shown only, price unchanged)', p.offer || '', 'maxlength="30"') + '</div>') +
+      section('Product text', 'Enter only text approved by Stedman. Leave a field blank while approved text is awaited.', '<div class="fields">' + (isNew ? '<div class="wide">' + input('ingredients', 'Ingredients, separated by ;', '') + '</div>' : '') +
+        area('desc', 'Description', p.desc || '') + area('warnings', 'Warnings', p.warnings || '') + area('usage', 'Usage', p.usage || '') + area('storage', 'Storage', p.storage || '') + '</div>') +
+      '</div><div class="stack">' +
+      section('Visibility', '', '<label class="check"><input type="checkbox" name="hidden"' + (p.hidden ? ' checked' : '') + '>Hide from the shop</label>') +
+      section('Needs', 'Where the product appears under Shop by need.', '<fieldset class="stack"><legend class="sr-only">Needs</legend>' + SP.needs.map(n => '<label class="check"><input type="checkbox" name="need-' + n.id + '"' + (p.needs.includes(n.id) ? ' checked' : '') + '>' + esc(n.name) + '</label>').join('') + '</fieldset>') +
+      '</div></div><div class="adm-save"><button class="btn">' + (isNew ? 'Add product' : 'Save changes') + '</button><a class="btn ghost" href="#products">Cancel</a></div></form>';
   };
 
-  view.stock = () => '<form data-form="stock" class="card stack" novalidate><p class="small muted">Sample quantities, counted in packs of any size. Only the numbers you change are saved.</p>' +
-    table(['Product', 'Status', 'Stock'], SP.allProducts.map(p => [esc(p.name), p.stock < 1 ? badge('Out of stock', 'warn') : p.stock < LOW_STOCK ? badge('Low', 'warn') : badge('In stock', 'ok'),
-      '<input type="number" min="0" step="1" name="' + p.id + '" value="' + p.stock + '" aria-label="Stock of ' + esc(p.name) + '">'])) +
-    '<div class="row"><button class="btn">Save stock</button></div></form>';
+  view.stock = () => {
+    const list = SP.allProducts, level = p => (p.stock < 1 ? 'out' : p.stock < LOW_STOCK ? 'low' : 'ok');
+    page.sub = 'Sample quantities, counted in packs of any size. Only the numbers you change are saved.';
+    return '<div data-noun="products">' + toolbar('Search products', [['', 'All stock levels'], ['out', 'Out of stock'], ['low', 'Low (under ' + LOW_STOCK + ')'], ['ok', 'In stock']], list.length, 'products') +
+      '<form data-form="stock" class="adm-form" novalidate><div class="card flush">' + table(['Product', 'Status', 'Stock'], list.map(p => ['<strong>' + esc(p.name) + '</strong>', p.stock < 1 ? badge('Out of stock', 'dot danger') : p.stock < LOW_STOCK ? badge('Low', 'dot warn') : badge('In stock', 'dot ok'),
+        '<input type="number" min="0" step="1" name="' + p.id + '" value="' + p.stock + '" aria-label="Stock of ' + esc(p.name) + '">']), null, list.map(p => 'data-tag="' + level(p) + '"')) +
+      none('No products match', 'Try another search or stock level.') + '</div><div class="adm-save"><button class="btn">Save stock</button></div></form></div>';
+  };
 
   view.import = () => {
+    const step = (n, title) => '<span class="adm-step" aria-hidden="true">' + n + '</span>' + title;
     let preview = '';
     if (importText) {
       const plan = planImport(importText);
       preview = plan.error ? '<p class="alert error" role="alert">' + esc(plan.error) + '</p>'
-        : card('Preview', '<p role="status">' + plan.rows.length + ' rows read, ' + plan.rows.filter(r => r.errors.length).length + ' with errors, ' + plan.changes.length + ' products to add or update.</p>' +
+        : card(step(3, 'Preview'), '<p role="status">' + plan.rows.length + ' rows read, ' + plan.rows.filter(r => r.errors.length).length + ' with errors, ' + plan.changes.length + ' products to add or update.</p>' +
           table(['Line', 'Id', 'Result'], plan.rows.map(r => [r.line, esc(r.id || '—'), r.errors.length ? '<span class="field-error">' + esc(r.result) + '</span>' : esc(r.result)])) +
           '<div class="row">' + (plan.changes.length ? button('apply-import', '', 'Apply ' + plan.changes.length + ' change' + (plan.changes.length === 1 ? '' : 's'), 'primary') : '') + button('clear-import', '', 'Clear') + '</div>');
     }
-    return card('Export', '<p class="small muted">One row for each retail pack. Edit in a spreadsheet and import it again.</p><div class="row">' + button('export', '', 'Download product CSV') + '</div>') +
-      '<form data-form="import" class="card stack"><h2>Import</h2><p class="small muted">Columns: ' + COLUMNS.join(', ') + '. A blank cell leaves the value unchanged. Separate needs and ingredients with ;. Nothing changes until you apply the preview.</p>' +
+    page.sub = 'Move the product list to a spreadsheet and back.';
+    return card(step(1, 'Export'), '<p class="small muted">One row for each retail pack. Edit in a spreadsheet and import it again.</p><div class="row">' + button('export', '', icon('download') + 'Download product CSV') + '</div>') +
+      '<form data-form="import" class="card stack"><div class="adm-card-head"><h2>' + step(2, 'Import') + '</h2></div><p class="small muted">Columns: ' + COLUMNS.join(', ') + '. A blank cell leaves the value unchanged. Separate needs and ingredients with ;. Nothing changes until you apply the preview.</p>' +
       '<label>CSV file<input type="file" id="csv-file" accept=".csv,text/csv"></label>' + area('csv', 'Or paste CSV text', importText, 'class="code" spellcheck="false"') +
       '<div class="row"><button class="btn">Preview</button></div></form>' + preview;
   };
 
   const orderRows = () => {
-    const q = orderFilter.q.toLowerCase();
-    const list = retailOrders().filter(o => (!orderFilter.status || o.status === orderFilter.status) && (o.id + ' ' + buyerName(o)).toLowerCase().includes(q));
-    return list.length ? table(['Order', 'Date', 'Customer', 'Payment', 'Status', 'Total'], list.map(o => [orderLink(o), esc(o.date), esc(buyerName(o)), esc(o.payment || '—'), statusBadge(o.status), money(o.total)]), [5])
-      : SP.empty('box', 'No orders to show', 'Place an order in the shop, load sample orders, or clear the filters.');
+    const all = retailOrders(), q = orderFilter.q.toLowerCase();
+    const list = all.filter(o => (!orderFilter.status || o.status === orderFilter.status) && (o.id + ' ' + buyerName(o)).toLowerCase().includes(q));
+    if (!all.length) return SP.empty('clipboard', 'No orders yet', 'Place an order in the shop, or load sample orders.', sampleButton());
+    if (!list.length) return SP.empty('search', 'No orders match', 'Try another search or status.', button('clear-filters', '', 'Clear filters'));
+    return '<p class="adm-count small muted" role="status">' + list.length + ' of ' + all.length + ' orders</p>' +
+      table(['Order', 'Date', 'Customer', 'Payment', 'Status', 'Total', 'Actions'], list.map(o => [orderLink(o), esc(o.date), esc(buyerName(o)), esc(o.payment || '—'), statusBadge(o.status), money(o.total),
+        link('order/' + encodeURIComponent(o.id), 'View<span class="sr-only"> order ' + esc(o.id) + '</span>', 'ghost')]), [5]);
   };
-  view.orders = () => '<form data-form="filter" class="card fields">' + input('q', 'Order number or customer', orderFilter.q, 'type="search" data-live="order-q"') +
-    '<label>Status<select name="status" data-live="order-status">' + options([['', 'All statuses']].concat(SP.statuses.map(s => [s, s])), orderFilter.status) + '</select></label><div class="row wide">' + sampleButton() + '</div></form>' +
-    '<div class="card" id="rows">' + orderRows() + '</div>' + (store.allOrders().length > retailOrders().length ? '<p class="small muted">Trade orders are not shown: the trade portal is out of scope.</p>' : '');
+  view.orders = () => {
+    page.sub = 'Find an order, then open it to change its status, print or refund.';
+    page.actions = sampleButton();
+    return '<form data-form="filter" class="adm-toolbar">' + search('Search by order number or customer', orderFilter.q, 'name="q" data-live="order-q"') +
+      '<label class="adm-pick"><span class="sr-only">Status</span><select name="status" data-live="order-status">' + options([['', 'All statuses']].concat(SP.statuses.map(s => [s, s])), orderFilter.status) + '</select></label></form>' +
+      '<div class="card flush" id="rows">' + orderRows() + '</div>' + (store.allOrders().length > retailOrders().length ? '<p class="small muted">Trade orders are not shown: the trade portal is out of scope.</p>' : '');
+  };
 
   function invoice(o) {
     const goods = o.subtotal - (o.discount || 0), taxable = goods / (1 + SP.rules.gstRate), b = o.buyer;
     const line = (k, v, cls) => '<div class="sum ' + (cls || '') + '"><span>' + k + '</span><span>' + v + '</span></div>';
-    return '<section class="card stack" id="invoice"><div class="row between"><h2>Invoice</h2>' + badge((o.sample ? 'Sample, ' : 'Prototype, ') + 'not a valid tax invoice' + (stopped(o) ? ' · ' + o.status : ''), 'warn') + '</div>' +
+    return '<section class="card stack" id="invoice"><div class="adm-card-head"><h2>Invoice</h2>' + badge((o.sample ? 'Sample, ' : 'Prototype, ') + 'not a valid tax invoice' + (stopped(o) ? ' · ' + o.status : ''), 'warn') + '</div>' +
       '<div class="fields small"><div><strong>' + esc(SP.company.name) + '</strong><br>' + esc(SP.company.address) + '<br>GSTIN ' + esc(SP.company.gstin) + ' (to be confirmed)<br>Drug licence ' + esc(SP.company.licence) + ' (to be confirmed)</div>' +
       '<div><strong>Bill to</strong><br>' + (b ? [b.name || b.contact, b.street, (b.city || '') + ' ' + (b.pin || '')].filter(x => x && x.trim()).map(esc).join('<br>') : esc(o.sample ? 'Sample customer (not a real person)' : 'Customer details were not saved')) + '</div>' +
       '<div><strong>Reference</strong> ' + esc(o.id) + '<br><strong>Date</strong> ' + esc(o.date) + '<br><strong>Payment choice</strong> ' + esc(o.payment || 'Not recorded') + '</div></div>' +
       table(['Item', 'HSN', 'Qty', 'MRP', 'Amount'], o.lines.map(l => [esc(l.name) + '<br><span class="small muted">' + esc(l.packLabel) + '</span>', esc((find(l.productId) || {}).hsn || 'Awaited'), l.qty, money(l.unit), money(l.unit * l.qty)]), [2, 3, 4]) +
-      '<div class="stack">' + line('Subtotal', money(o.subtotal)) + (o.discount ? line('Coupon ' + esc(o.coupon), '−' + money(o.discount)) : '') + (o.delivery != null ? line('Delivery', money(o.delivery)) : '') + line('Total', money(o.total), 'total') +
+      '<div class="stack adm-sums">' + line('Subtotal', money(o.subtotal)) + (o.discount ? line('Coupon ' + esc(o.coupon), '−' + money(o.discount)) : '') + (o.delivery != null ? line('Delivery', money(o.delivery)) : '') + line('Total', money(o.total), 'total') +
       line('Goods value before tax (included above)', money(Math.round(taxable * 100) / 100), 'small muted') + line('GST at ' + SP.rules.gstRate * 100 + '%, sample rate to be confirmed', money(Math.round((goods - taxable) * 100) / 100), 'small muted') +
       (o.refund ? line('Refund recorded', money(o.refund.amount)) : '') + '</div></section>';
   }
 
   view.order = id => {
     const o = retailOrders().find(x => x.id === id);
-    if (!o) return SP.empty('box', 'Order not found', 'It is not saved in this browser.', '<a class="btn" href="#orders">All orders</a>');
+    if (!o) return SP.empty('clipboard', 'Order not found', 'It is not saved in this browser.', '<a class="btn" href="#orders">All orders</a>');
     const b = o.buyer || {};
     const flow = SP.statuses.filter(s => s !== 'Cancelled' && s !== 'Refunded');
-    const manage = card('Manage', '<p>Status ' + statusBadge(o.status) + '</p>' +
+    page.title = 'Order ' + o.id;
+    page.back = ['orders', 'Back to orders'];
+    page.sub = statusBadge(o.status) + (o.sample ? ' ' + badge('Sample', 'plain') : '') + ' <span>' + esc(o.date) + ' · ' + esc(buyerName(o)) + ' · ' + money(o.total) + '</span>';
+    page.actions = button('print-invoice', o.id, icon('print') + 'Print invoice') + (stopped(o) ? '' : button('print-label', o.id, icon('print') + 'Print shipping label'));
+    const manage = card('Manage', '<p class="row">Status ' + statusBadge(o.status) + '</p>' +
       (o.status === 'Refunded' ? '' : '<form data-form="status" data-id="' + esc(o.id) + '" class="stack"><label>' + (o.status === 'Cancelled' ? 'Reopen as' : 'Change status to') + '<select name="status">' + options(flow.map(s => [s, s]), o.status) + '</select></label><button class="btn">Update status</button></form>') +
-      (stopped(o) || o.status === 'Delivered' ? '' : button('cancel', o.id, 'Cancel order')) +
-      (o.history && o.history.length ? '<ul class="small muted">' + o.history.map(h => '<li>' + esc(h.date) + ': ' + esc(h.status) + '</li>').join('') + '</ul>' : '')) +
+      (o.history && o.history.length ? '<h3>History</h3><ol class="timeline small">' + o.history.map(h => '<li class="done"><strong>' + esc(h.status) + '</strong><br><span class="muted">' + esc(h.date) + '</span></li>').join('') + '</ol>' : '') +
+      (stopped(o) || o.status === 'Delivered' ? '' : '<div class="adm-danger-zone">' + button('cancel', o.id, 'Cancel order', 'secondary danger') + '</div>')) +
       (o.refund ? card('Refund', '<p>' + money(o.refund.amount) + ' recorded on ' + esc(o.refund.date) + '. Reason: ' + esc(o.refund.reason) + '</p><p class="small muted">No money has moved.</p>')
         : '<form data-form="refund" data-id="' + esc(o.id) + '" class="card stack" novalidate><h2>Refund</h2>' + input('amount', 'Amount (₹)', o.total, 'type="number" min="0.01" step="0.01"') + input('reason', 'Reason', '', 'maxlength="200"') + '<p class="small muted">Records the refund only. No payment gateway is connected.</p><button class="btn secondary">Record refund</button></form>');
     const label = '<section class="card stack" id="label"><h2 class="no-print">Shipping label</h2><div class="label-sheet"><p class="small"><strong>From</strong><br>' + esc(SP.company.name) + '<br>' + esc(SP.company.address) + '</p><p><strong>To</strong><br>' +
       (o.buyer ? [b.name || b.contact, b.street, b.city, b.pin && 'PIN ' + b.pin, b.phone && 'Phone ' + b.phone].filter(Boolean).map(esc).join('<br>') : 'No delivery address saved (' + (o.sample ? 'sample order' : 'order ' + esc(o.id)) + ')') +
       '</p><p><strong>Order ' + esc(o.id) + '</strong><br><span class="small">' + o.lines.reduce((s, l) => s + l.qty, 0) + ' packs · ' + esc(o.payment || '') + ' · Sample label, no courier booked</span></p></div></section>';
-    return '<p class="no-print"><a href="#orders">Back to orders</a></p><div class="row no-print">' + button('print-invoice', o.id, 'Print invoice') + (stopped(o) ? '' : button('print-label', o.id, 'Print shipping label')) + '</div>' +
-      invoice(o) + (stopped(o) ? '' : label) + '<div class="fields no-print">' + manage + '</div>';
+    return '<div class="adm-cols"><div class="stack">' + invoice(o) + (stopped(o) ? '' : label) + '</div><div class="stack no-print">' + manage + '</div></div>';
   };
 
   function customers() {
@@ -298,55 +396,74 @@
     return Array.from(list.values());
   }
   const customerRows = () => {
-    const q = customerQuery.toLowerCase();
-    const list = customers().filter(c => (c.name + ' ' + c.contact).toLowerCase().includes(q));
-    return list.length ? table(['Name', 'Phone or email', 'Account', 'Orders', 'Spent'], list.map(c => [esc(c.name || 'Not given'), esc(c.contact || '—'), c.account ? badge('Signed up', 'ok') : badge('Guest', 'plain'),
-      c.orders.map(orderLink).join('<br>') || 'None', money(sum(c.orders, net))]), [4]) : SP.empty('user', 'No customers to show', 'Customers appear after an order or a sign-in in this browser.');
+    const all = customers(), q = customerQuery.toLowerCase();
+    const list = all.filter(c => (c.name + ' ' + c.contact).toLowerCase().includes(q));
+    if (!all.length) return SP.empty('users', 'No customers yet', 'Customers appear after an order or a sign-in in this browser.');
+    if (!list.length) return SP.empty('search', 'No customers match', 'Try another name, phone number or email.', button('clear-filters', '', 'Clear search'));
+    return '<p class="adm-count small muted" role="status">' + list.length + ' of ' + all.length + ' customers</p>' +
+      table(['Name', 'Phone or email', 'Account', 'Orders', 'Spent'], list.map(c => ['<strong>' + esc(c.name || 'Not given') + '</strong>', esc(c.contact || '—'), c.account ? badge('Signed up', 'dot ok') : badge('Guest', 'plain'),
+        '<div>' + (c.orders.map(orderLink).join('<br>') || 'None') + '</div>', money(sum(c.orders, net))]), [4]);
   };
-  view.customers = () => '<form data-form="filter" class="card">' + input('q', 'Search by name, phone or email', customerQuery, 'type="search" data-live="customer-q"') + '</form><div class="card" id="rows">' + customerRows() + '</div>';
+  view.customers = () => {
+    page.sub = 'People who ordered or signed in, in this browser.';
+    return '<form data-form="filter" class="adm-toolbar">' + search('Search by name, phone or email', customerQuery, 'name="q" data-live="customer-q"') + '</form><div class="card flush" id="rows">' + customerRows() + '</div>';
+  };
 
-  view.coupons = () => card('', shop.data.coupons.length ? table(['Code', 'Discount', 'Minimum order', 'State', 'Actions'], shop.data.coupons.map(c => [
-    '<strong>' + esc(c.code) + '</strong>' + (c.sample ? ' ' + badge('Sample', 'plain') : ''), c.type === 'percent' ? c.value + '%' : money(c.value), money(c.min || 0),
-    c.active ? badge('Active', 'ok') : badge('Off', 'warn'), '<div>' + button('coupon-toggle', c.code, c.active ? 'Turn off' : 'Turn on') + ' ' + button('coupon-delete', c.code, 'Delete', 'ghost') + '</div>'])) : SP.empty('box', 'No coupons', 'Add one below.')) +
-    '<form data-form="coupon" class="card stack" novalidate><h2>New coupon</h2><div class="fields">' + input('code', 'Code', '', 'maxlength="20" autocapitalize="characters"') +
-    '<label>Type<select name="type"><option value="percent">Percent off</option><option value="flat">Rupees off</option></select></label>' + input('value', 'Value', '', 'type="number" min="0.01" step="0.01"') + input('min', 'Minimum order (₹)', 0, 'type="number" min="0" step="1"') + '</div><div class="row"><button class="btn">Add coupon</button></div></form>';
+  view.coupons = () => {
+    page.sub = 'Codes that shoppers can enter in the cart.';
+    return '<div class="adm-cols"><div class="card flush">' + (shop.data.coupons.length ? table(['Code', 'Discount', 'Minimum order', 'State', 'Actions'], shop.data.coupons.map(c => [
+      '<strong class="adm-code">' + esc(c.code) + '</strong>' + (c.sample ? ' ' + badge('Sample', 'plain') : ''), c.type === 'percent' ? c.value + '%' : money(c.value), money(c.min || 0),
+      c.active ? badge('Active', 'dot ok') : badge('Off', 'dot warn'), '<div class="adm-acts">' + button('coupon-toggle', c.code, (c.active ? 'Turn off' : 'Turn on') + '<span class="sr-only"> ' + esc(c.code) + '</span>') + button('coupon-delete', c.code, 'Delete<span class="sr-only"> ' + esc(c.code) + '</span>', 'ghost danger') + '</div>']), [1, 2])
+      : SP.empty('tag', 'No coupons', 'Add one with the form.')) + '</div>' +
+      '<form data-form="coupon" class="card stack" novalidate><h2>New coupon</h2><div class="fields">' + input('code', 'Code', '', 'maxlength="20" autocapitalize="characters"') +
+      '<label>Type<select name="type"><option value="percent">Percent off</option><option value="flat">Rupees off</option></select></label>' + input('value', 'Value', '', 'type="number" min="0.01" step="0.01"') + input('min', 'Minimum order (₹)', 0, 'type="number" min="0" step="1"') + '</div><div class="row"><button class="btn">Add coupon</button></div></form></div>';
+  };
 
   view.delivery = () => {
     const s = shop.data.shipping;
-    return '<form data-form="delivery" class="card stack" novalidate><h2>Rates and areas</h2><p class="small muted">Sample rates. No shipping partner is connected.</p><div class="fields">' +
+    page.sub = 'Sample rates. No shipping partner is connected.';
+    return '<div class="adm-cols"><form data-form="delivery" class="card stack" novalidate><h2>Rates and areas</h2><div class="fields">' +
       input('fee', 'Delivery fee (₹), blank for "confirmed with order"', s.fee == null ? '' : s.fee, 'type="number" min="0" step="1"') + input('freeOver', 'Free delivery above (₹)', s.freeOver, 'type="number" min="0" step="1"') +
       area('pins', 'PIN code prefixes you deliver to, separated by commas. Blank accepts every PIN code.', s.pinPrefixes.join(', '), 'inputmode="numeric"') + '</div><div class="row"><button class="btn">Save delivery settings</button></div></form>' +
-      '<form data-form="pin" class="card stack" novalidate><h2>Check a PIN code</h2>' + input('pin', 'PIN code', '', 'inputmode="numeric" maxlength="6"') + '<div class="row"><button class="btn secondary">Check</button></div><p id="pin-result" role="status"></p></form>';
+      '<form data-form="pin" class="card stack" novalidate><h2>Check a PIN code</h2><p class="small muted">See whether the saved areas cover an address.</p>' + input('pin', 'PIN code', '', 'inputmode="numeric" maxlength="6"') + '<div class="row"><button class="btn secondary">Check</button></div><p id="pin-result" role="status"></p></form></div>';
   };
 
   view.reviews = () => {
     const list = shop.data.reviews.filter(r => r.status === reviewTab);
-    return '<div class="row" role="group" aria-label="Show reviews">' + [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([k, label]) =>
-      '<button type="button" class="btn ' + (k === reviewTab ? '' : 'secondary') + '" aria-pressed="' + (k === reviewTab) + '" data-act="review-tab" data-id="' + k + '">' + label + ' (' + shop.data.reviews.filter(r => r.status === k).length + ')</button>').join('') + '</div>' +
-      (list.length ? list.map(r => card('', '<p><strong>' + esc((find(r.productId) || {}).name || r.productId) + '</strong> · ' + Number(r.rating) + ' out of 5 · ' + esc(r.name || 'No name') + ' · ' + esc(r.date) + '</p><p>' + esc(r.text) + '</p><div class="row">' +
-        (r.status === 'approved' ? '' : button('approve', r.id, 'Approve', 'primary')) + (r.status === 'rejected' ? '' : button('reject', r.id, 'Reject')) + '</div>')).join('')
-        : SP.empty('check', 'Nothing here', 'Reviews that shoppers send from this browser appear here.'));
+    page.sub = 'A review shows in the shop only after it is approved.';
+    return '<div class="adm-seg" role="group" aria-label="Show reviews">' + [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([k, label]) =>
+      '<button type="button" aria-pressed="' + (k === reviewTab) + '" data-act="review-tab" data-id="' + k + '">' + label + ' <span class="adm-pill">' + shop.data.reviews.filter(r => r.status === k).length + '</span></button>').join('') + '</div>' +
+      (list.length ? list.map(r => { const n = Math.max(0, Math.min(5, Math.round(Number(r.rating)) || 0)); return '<article class="card stack"><div class="adm-card-head"><div><strong>' + esc((find(r.productId) || {}).name || r.productId) + '</strong><div class="small muted">' + esc(r.name || 'No name') + ' · ' + esc(r.date) + '</div></div>' +
+        '<span class="adm-stars"><span aria-hidden="true">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></span> ' + Number(r.rating) + ' out of 5</span></div><p>' + esc(r.text) + '</p><div class="row">' +
+        (r.status === 'approved' ? '' : button('approve', r.id, icon('check') + 'Approve', 'primary')) + (r.status === 'rejected' ? '' : button('reject', r.id, 'Reject')) + '</div></article>'; }).join('')
+        : SP.empty('star', 'Nothing here', 'Reviews that shoppers send from this browser appear here.'));
   };
 
   view.seo = () => {
-    const d = shop.data, page = d.seo[seoPage] || {};
+    const d = shop.data, pg = d.seo[seoPage] || {};
     if (!find(seoProduct)) seoProduct = SP.allProducts[0].id;
     const p = find(seoProduct), set = Object.keys(d.seo);
     const preview = '<span class="badge warn">Preview only</span>';
-    return '<form data-form="seo-page" class="card stack"><h2>Page titles and descriptions</h2><label>Page<select name="page" data-live="seo-page">' + options(Object.entries(PAGES), seoPage) + '</select></label>' +
-      input('title', 'Title (blank keeps the built-in one)', page.title || '', 'maxlength="70"') + area('description', 'Meta description', page.description || '', 'maxlength="160"') +
+    page.sub = 'Search titles and descriptions, redirects and the robots file.';
+    return '<div class="adm-two"><form data-form="seo-page" class="card stack"><h2>Page titles and descriptions</h2><label>Page<select name="page" data-live="seo-page">' + options(Object.entries(PAGES), seoPage) + '</select></label>' +
+      input('title', 'Title (blank keeps the built-in one)', pg.title || '', 'maxlength="70"') + area('description', 'Meta description', pg.description || '', 'maxlength="160"') +
       '<div class="row"><button class="btn">Save page</button></div>' + (set.length ? '<p class="small muted">Changed pages: ' + set.map(k => esc(PAGES[k] || k)).join(', ') + '</p>' : '') +
       '<p class="small muted">Applied in this browser only. Search engines read the built files, not these settings.</p></form>' +
       '<form data-form="seo-product" class="card stack"><h2>Product titles and descriptions</h2><label>Product<select name="product" data-live="seo-product">' + options(SP.allProducts.map(x => [x.id, x.name]), seoProduct) + '</select></label>' +
-      input('seoTitle', 'Search title', p.seoTitle, 'maxlength="70"') + area('seoDesc', 'Search description', p.seoDesc, 'maxlength="160"') + '<div class="row"><button class="btn">Save product</button></div></form>' +
-      '<section class="card stack"><h2>301 redirects</h2>' + preview + '<p class="small muted">A static site cannot send redirects. The list is stored for the real build.</p>' +
-      (d.redirects.length ? table(['From', 'To', 'Action'], d.redirects.map((r, i) => [esc(r.from), esc(r.to), button('redirect-delete', i, 'Remove', 'ghost')])) : '<p>No redirects yet.</p>') +
+      input('seoTitle', 'Search title', p.seoTitle, 'maxlength="70"') + area('seoDesc', 'Search description', p.seoDesc, 'maxlength="160"') + '<div class="row"><button class="btn">Save product</button></div></form></div>' +
+      '<div class="adm-two"><section class="card stack"><div class="adm-card-head"><h2>301 redirects</h2>' + preview + '</div><p class="small muted">A static site cannot send redirects. The list is stored for the real build.</p>' +
+      (d.redirects.length ? table(['From', 'To', 'Actions'], d.redirects.map((r, i) => [esc(r.from), esc(r.to), button('redirect-delete', i, 'Remove<span class="sr-only"> redirect from ' + esc(r.from) + '</span>', 'ghost danger')])) : '<p class="adm-clear">No redirects yet.</p>') +
       '<form data-form="redirect" class="fields" novalidate>' + input('from', 'Old address, such as /old-page', '') + input('to', 'New address', '') + '<div class="row wide"><button class="btn secondary">Add redirect</button></div></form></section>' +
-      '<form data-form="tech" class="card stack" novalidate><h2>Robots file and analytics</h2>' + preview + '<p class="small muted">Stored only. This prototype keeps its own robots.txt, which blocks search engines, and sends nothing to any analytics service.</p>' +
-      area('robots', 'robots.txt', d.robots, 'class="code" spellcheck="false"') + input('analytics', 'Analytics ID', d.analytics, 'maxlength="40" autocomplete="off"') + '<div class="row"><button class="btn secondary">Save</button></div></form>';
+      '<form data-form="tech" class="card stack" novalidate><div class="adm-card-head"><h2>Robots file and analytics</h2>' + preview + '</div><p class="small muted">Stored only. This prototype keeps its own robots.txt, which blocks search engines, and sends nothing to any analytics service.</p>' +
+      area('robots', 'robots.txt', d.robots, 'class="code" spellcheck="false"') + input('analytics', 'Analytics ID', d.analytics, 'maxlength="40" autocomplete="off"') + '<div class="row"><button class="btn secondary">Save</button></div></form></div>';
   };
 
   /* ---------- Frame, routing and actions ---------- */
+  const GROUPS = [['Overview', ['dashboard', 'reports']], ['Catalogue', ['products', 'stock', 'import']], ['Sales', ['orders', 'customers', 'delivery']], ['Marketing', ['coupons', 'reviews', 'seo']]];
+  const ICON = { dashboard: 'dashboard', reports: 'chart', products: 'pill', stock: 'box', import: 'swap', orders: 'clipboard', customers: 'users', delivery: 'truck', coupons: 'tag', reviews: 'star', seo: 'globe' };
+  const ROLE_ICON = { admin: 'shield', catalogue: 'pill', orders: 'clipboard', marketing: 'tag' };
+  const brand = '<img src="assets/img/stedman-s.png" alt="" width="46" height="32"><span><strong>Stedman</strong><small>Staff admin</small></span>';
+
   function render(moved) {
     const root = $('#admin');
     store.refresh(); shop.refresh();
@@ -356,26 +473,60 @@
     const parent = screen === 'product' ? 'products' : screen === 'order' ? 'orders' : screen;
     if (!role()) {
       document.title = 'Staff sign-in · Stedman admin';
-      root.innerHTML = '<form data-form="signin" class="card stack signin"><h1>Staff sign-in</h1><p class="alert warn small">Demonstration only. There is no password and no real security: choose a role to see what it can open. Changes stay in this browser.</p><fieldset class="stack"><legend>Role</legend>' +
-        Object.entries(ROLES).map(([k, r], i) => '<label class="option"><input type="radio" name="role" value="' + k + '"' + (i ? '' : ' checked') + '><span>' + r.name + '<br><span class="small muted">' + r.note + '</span></span></label>').join('') +
-        '</fieldset><button class="btn block">Enter the demo admin</button><a class="btn ghost" href="index.html">Back to the shop</a></form>';
+      root.innerHTML = '<div class="adm-signin"><div class="adm-signin-card"><div class="adm-signin-brand on-navy"><div class="adm-brand">' + brand + '</div><p>Products, stock, orders, customers, coupons, reviews and search settings for the online shop.</p>' + badge('Prototype', 'warn') + '</div>' +
+        '<form data-form="signin" class="stack"><h1>Staff sign-in</h1><p class="alert warn small">Demonstration only. There is no password and no real security: choose a role to see what it can open. Changes stay in this browser.</p><fieldset class="stack"><legend>Role</legend>' +
+        Object.entries(ROLES).map(([k, r], i) => '<label class="option"><input type="radio" name="role" value="' + k + '"' + (i ? '' : ' checked') + '><span>' + r.name + '<br><span class="small muted">' + r.note + '</span></span>' + icon(ROLE_ICON[k]) + '</label>').join('') +
+        '</fieldset><button class="btn block">Enter the demo admin' + icon('arrow') + '</button><a class="btn ghost" href="index.html">Back to the shop</a></form></div></div>';
       return;
     }
     const known = Object.prototype.hasOwnProperty.call(SCREENS, parent) && Object.prototype.hasOwnProperty.call(view, screen);
-    const title = known ? SCREENS[parent] : 'Page not found';
-    document.title = title + ' · Stedman admin';
+    page = { title: '', sub: '', actions: '', back: null };
     const body = !known ? SP.empty('search', 'No such screen', 'Choose one from the menu.', '<a class="btn" href="#dashboard">Dashboard</a>')
-      : !can(parent) ? SP.empty('shield', 'Not allowed for your role', ROLES[role()].name + ' cannot open ' + title + '.', '<a class="btn" href="#dashboard">Dashboard</a>')
+      : !can(parent) ? SP.empty('shield', 'Not allowed for your role', ROLES[role()].name + ' cannot open ' + SCREENS[parent] + '.', '<a class="btn" href="#dashboard">Dashboard</a>')
         : view[screen](id);
-    root.innerHTML = '<div class="row between admin-top"><div><strong>Stedman admin</strong> ' + badge(ROLES[role()].name) + ' ' + badge('Prototype', 'warn') + '</div><div class="row"><a class="btn ghost" href="index.html">View shop</a>' + button('signout', '', 'Sign out') + '</div></div>' +
-      '<div class="admin-grid"><nav class="admin-nav" aria-label="Admin">' + Object.keys(SCREENS).filter(can).map(k => '<a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + SCREENS[k] + '</a>').join('') + '</nav>' +
-      '<div class="stack"><h1 tabindex="-1">' + title + '</h1>' + body + '</div></div>';
-    const current = $('.admin-nav [aria-current]', root), nav = $('.admin-nav', root);
-    if (current) nav.scrollLeft = current.offsetLeft - nav.offsetLeft - 8;
+    const title = page.title || (known ? SCREENS[parent] : 'Page not found');
+    document.title = title + ' · Stedman admin';
+    const orders = retailOrders();
+    const waiting = { orders: orders.filter(o => OPEN.includes(o.status)).length, reviews: shop.data.reviews.filter(r => r.status === 'pending').length, stock: SP.allProducts.filter(p => p.stock < LOW_STOCK).length };
+    const item = k => '<li><a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
+    const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<p>' + name + '</p><ul>' + keys.filter(can).map(item).join('') + '</ul>' : '')).join('') + '</nav>';
+    const who = '<div class="adm-who">' + icon(ROLE_ICON[role()]) + '<span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></div>';
+    const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
+    const tabs = ['dashboard', 'orders', 'products', 'stock', 'reviews', 'coupons', 'customers', 'reports'].filter(can).slice(0, 3);
+    root.innerHTML = '<div class="adm">' +
+      '<aside class="adm-side on-navy no-print"><a class="adm-brand" href="#dashboard">' + brand + '</a>' + nav('Admin') + who + '</aside>' +
+      '<div class="adm-main"><div class="adm-top no-print"><a class="adm-brand" href="#dashboard" aria-label="Stedman staff admin, dashboard"><img src="assets/img/stedman-s.png" alt="" width="46" height="32"></a>' +
+      '<nav class="adm-crumb" aria-label="Breadcrumb"><ol><li>' + group + '</li>' + (page.title && known ? '<li><a href="#' + parent + '">' + SCREENS[parent] + '</a></li>' : '') + '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
+      badge('Prototype', 'warn') + '<a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><span class="adm-wide">' + button('signout', '', icon('logout') + 'Sign out') + '</span></div>' +
+      '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="#' + page.back[0] + '">' + icon('back') + page.back[1] + '</a>' : '') +
+      '<div class="adm-head"><div><h1 tabindex="-1">' + esc(title) + '</h1>' + (page.sub ? '<p class="adm-sub muted">' + page.sub + '</p>' : '') + '</div>' + (page.actions ? '<div class="row no-print">' + page.actions + '</div>' : '') + '</div>' + body + '</div></div>' +
+      '<nav class="bottom-nav adm-tabs no-print" aria-label="Quick links">' + tabs.map(k => '<a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + SCREENS[k] + '</a>').join('') +
+      '<button type="button" data-act="menu" aria-haspopup="dialog">' + icon('menu') + 'Menu</button></nav>' +
+      '<dialog class="drawer" id="adm-menu" aria-label="Admin menu"><div class="head"><h2>Menu</h2><button type="button" class="icon-btn" data-act="menu-close" aria-label="Close menu">' + icon('close') + '</button></div>' +
+      '<div class="body">' + nav('All screens') + '</div><div class="tail stack">' + who + '<div class="row"><a class="btn secondary" href="index.html">' + icon('external') + 'View shop</a>' + button('signout', '', icon('logout') + 'Sign out') + '</div></div></dialog></div>';
     if (moved) { window.scrollTo(0, 0); $('h1', root).focus({ preventScroll: true }); }
   }
   // Redraw after a change, keeping the place on the page.
   const done = message => { const y = window.scrollY; render(); window.scrollTo(0, y); const h = $('#admin h1'); if (h) h.focus({ preventScroll: true }); if (message) SP.toast(message); };
+
+  // Asks before something that cannot be undone. A script that has replaced window.confirm (the browser tests do) is asked through it instead.
+  function ask(q, yes) {
+    const go = () => { store.refresh(); shop.refresh(); yes(); };
+    const box = $('#adm-confirm');
+    if (!box || !box.showModal || !/\[native code\]/.test(Function.prototype.toString.call(window.confirm))) { if (window.confirm(q.title + ' ' + q.text)) go(); return; }
+    $('h2', box).textContent = q.title; $('p', box).textContent = q.text;
+    $('[value=no]', box).textContent = q.no; $('[value=yes]', box).textContent = q.yes;
+    box.returnValue = '';
+    box.onclose = () => { if (box.returnValue === 'yes') go(); };
+    box.showModal();
+  }
+  function filterRows(el) {
+    const box = el.closest('[data-noun]'), q = $('input[data-filter]', box).value.trim().toLowerCase(), tag = $('select[data-filter]', box).value, rows = $$('tbody tr', box);
+    const shown = rows.filter(r => { const hit = $('td', r).textContent.toLowerCase().includes(q) && (!tag || r.dataset.tag === tag); r.hidden = !hit; return hit; }).length;
+    $('[data-count]', box).textContent = shown + ' of ' + rows.length + ' ' + box.dataset.noun;
+    $('[data-none]', box).hidden = shown > 0;
+    $('.table-wrap', box).hidden = !shown;
+  }
 
   const actions = {
     signout: () => { setRole(null); history.replaceState(null, '', location.pathname); render(); },
@@ -394,12 +545,12 @@
       importText = '';
       done(n + ' product' + (n === 1 ? '' : 's') + ' saved');
     },
-    cancel: id => {
-      if (!confirm('Cancel order ' + id + '? Stock for a real order goes back on the shelf.')) return;
-      store.updateOrder(id, { status: 'Cancelled' }); done('Order cancelled');
-    },
+    cancel: id => ask({ title: 'Cancel order ' + id + '?', text: 'Stock for a real order goes back on the shelf.', yes: 'Cancel order', no: 'Keep order' }, () => { store.updateOrder(id, { status: 'Cancelled' }); done('Order cancelled'); }),
+    menu: () => $('#adm-menu').showModal(),
+    'menu-close': () => $('#adm-menu').close(),
+    'clear-filters': () => { orderFilter = { status: '', q: '' }; customerQuery = ''; done(); },
     'coupon-toggle': code => { shop.update(d => { const c = d.coupons.find(x => x.code === code); if (c) c.active = !c.active; }); done('Coupon updated'); },
-    'coupon-delete': code => { if (!confirm('Delete coupon ' + code + '?')) return; shop.update(d => { d.coupons = d.coupons.filter(x => x.code !== code); }); done('Coupon deleted'); },
+    'coupon-delete': code => ask({ title: 'Delete coupon ' + code + '?', text: 'Shoppers will no longer be able to use this code.', yes: 'Delete coupon', no: 'Keep coupon' }, () => { shop.update(d => { d.coupons = d.coupons.filter(x => x.code !== code); }); done('Coupon deleted'); }),
     'review-tab': tab => { reviewTab = tab; done(); $('[data-act="review-tab"][data-id="' + tab + '"]').focus({ preventScroll: true }); },
     approve: id => { shop.moderate(id, 'approved'); done('Review approved'); },
     reject: id => { shop.moderate(id, 'rejected'); done('Review rejected'); },
@@ -462,9 +613,11 @@
       if (!(amount > 0 && amount <= o.total)) errors.amount = 'Enter an amount up to ' + money(o.total) + '.';
       if (!v.reason.trim()) errors.reason = 'Enter the reason.';
       if (!SP.errors(form, errors)) return;
-      if (!confirm('Record a refund of ' + money(amount) + ' for ' + id + '?')) return;
-      store.updateOrder(id, { status: 'Refunded', refund: { amount, reason: v.reason.trim(), date: shop.today() } });
-      done('Refund recorded');
+      const reason = v.reason.trim();
+      ask({ title: 'Record a refund of ' + money(amount) + ' for ' + id + '?', text: 'The order is marked Refunded. No money moves in this prototype.', yes: 'Record refund', no: 'Go back' }, () => {
+        store.updateOrder(id, { status: 'Refunded', refund: { amount, reason, date: shop.today() } });
+        done('Refund recorded');
+      });
     },
     coupon: (form, v) => {
       const code = v.code.trim().toUpperCase(), value = num(v.value), min = num(v.min || 0), errors = {};
@@ -514,6 +667,8 @@
   SP.pages.admin = () => {
     const root = $('#admin');
     root.addEventListener('click', e => {
+      const menu = $('#adm-menu');
+      if (menu && menu.open && (e.target === menu || e.target.closest('#adm-menu a'))) menu.close(); // a tap outside the panel, or on a link to the screen already open
       const t = e.target.closest('[data-act]');
       if (!t || !allowed(t.dataset.act)) return;
       store.refresh(); shop.refresh();
@@ -528,6 +683,7 @@
     });
     root.addEventListener('input', e => {
       const live = e.target.dataset.live;
+      if ('filter' in e.target.dataset) return filterRows(e.target);
       if (live === 'order-q') orderFilter.q = e.target.value;
       else if (live === 'customer-q') customerQuery = e.target.value;
       else return;
@@ -544,6 +700,11 @@
         if (live === 'seo-page') seoPage = el.value; else seoProduct = el.value;
         done(); $('[data-live="' + live + '"]').focus({ preventScroll: true });
       }
+    });
+    // The line under a chart names the bar under the pointer or finger.
+    root.addEventListener('pointerover', e => {
+      const bar = e.target.closest('[data-tip]');
+      $$('.adm-readout', root).forEach(line => { line.textContent = bar && line.parentNode.contains(bar) ? bar.dataset.tip : line.dataset.default; });
     });
     window.addEventListener('hashchange', () => { if (location.hash !== '#main') render(true); });
     render();
