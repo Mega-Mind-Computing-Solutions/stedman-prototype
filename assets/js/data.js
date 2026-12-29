@@ -14,6 +14,9 @@
 
   // 5% is a placeholder (medicines, from 22 September 2025); an accountant must set the rate for each product.
   SP.rules = { gstRate: 0.05, freeDeliveryOver: 999 };
+  // Trade account features are optional and off by default.
+  try { SP.rules.trade = root.localStorage.getItem('stedman.trade') === 'on'; } catch (e) { SP.rules.trade = false; }
+  if (root.document) root.document.documentElement.classList.toggle('trade', SP.rules.trade);
 
   SP.segments = [
     { id: 'general-medicine', name: 'General Medicine' },
@@ -36,7 +39,7 @@
 
   SP.products = [
     product('drez-10-solution', 'Drez 10% Solution', 'ST-101', 'hospital-care', 'Solution', ['Povidone-Iodine IP 10% w/v'],
-      'Broad-spectrum povidone-iodine microbicidal solution.', 'drez', [
+      'Broad-spectrum povidone-iodine microbicidal solution.', 'drez-solution', [
         { id: '100ml', label: '100 ml bottle', mrp: 165, ptr: 118, moq: 12 },
         { id: '500ml', label: '500 ml hospital pack', mrp: 540, ptr: 395, moq: 6 },
         { id: 'carton', label: 'Master carton (24 × 100 ml)', mrp: null, ptr: 2840, moq: 1 }
@@ -48,26 +51,33 @@
         companions: ['drez-surgical-scrub', 'drez-10-ointment', 'drez-gargle', 'drez-10-tulle']
       }),
     product('aminorich-capsules', 'Aminorich Capsules', 'ST-104', 'general-medicine', 'Capsules', ['Essential amino acids', 'Multivitamins'],
-      'Essential amino acid and multivitamin recovery formula.', 'aminorich', pair("Strip of 15", 245, 'Box of 10 × 15', 1890), { hsn: '30045020' }),
+      'Essential amino acid and multivitamin recovery formula.', null, pair("Strip of 15", 245, 'Box of 10 × 15', 1890), { hsn: '30045020' }),
     product('contus-650-tablets', 'Contus 650 Tablets', 'ST-118', 'general-medicine', 'Tablets', ['Paracetamol IP 650 mg'],
-      'Antipyretic and analgesic 650 mg tablet formulation.', 'aminorich', pair('Strip of 10', 34, 'Box of 10 × 10', 245)),
+      'Antipyretic and analgesic 650 mg tablet formulation.', null, pair('Strip of 10', 34, 'Box of 10 × 10', 245)),
     product('dentasep-gel', 'Dentasep Gel', 'ST-208', 'dentistry', 'Gel', ['Chlorhexidine Gluconate', 'Metronidazole'],
-      'Targeted antiseptic oral gel for gum and mucosal care.', 'dentasep', pair('15 g tube', 98, 'Box of 20 × 15 g', 1420)),
+      'Targeted antiseptic oral gel for gum and mucosal care.', null, pair('15 g tube', 98, 'Box of 20 × 15 g', 1420)),
     product('senzof-mouth-wash', 'Senzof Mouth Wash', 'ST-219', 'dentistry', 'Mouth wash', ['Potassium Nitrate', 'Sodium Fluoride'],
-      'Desensitising fluoride oral rinse for daily protection.', 'senzof', pair('150 ml bottle', 140, 'Case of 24 × 150 ml', 2410)),
+      'Desensitising fluoride oral rinse for daily protection.', null, pair('150 ml bottle', 140, 'Case of 24 × 150 ml', 2410)),
     product('redermin-bathing-bar', 'ReDermin Bathing Bar', 'ST-312', 'dermatology', 'Bathing bar', ['pH 5.5 syndet', 'Oat protein'],
-      'pH-balanced dermatological cleanser for sensitive skin.', 'redermin', pair('75 g bar', 155, 'Carton of 36 bars', 3960)),
+      'pH-balanced dermatological cleanser for sensitive skin.', null, pair('75 g bar', 155, 'Carton of 36 bars', 3960)),
     product('xputum-ls-syrup', 'Xputum LS Syrup', 'ST-405', 'paediatrics', 'Syrup', ['Levosalbutamol', 'Ambroxol', 'Guaiphenesin'],
-      'Mucolytic bronchodilator relief for productive cough.', 'xputum', pair('100 ml bottle', 132, 'Case of 24 × 100 ml', 2290)),
+      'Mucolytic bronchodilator relief for productive cough.', null, pair('100 ml bottle', 132, 'Case of 24 × 100 ml', 2290)),
     product('drez-surgical-scrub', 'Drez Surgical Scrub', null, 'hospital-care', 'Surgical scrub', null,
-      'Pre-operative antiseptic hand and skin surgical scrub.', 'drez', pair('500 ml dispenser', 420, 'Case of 12 × 500 ml', 3680)),
+      'Pre-operative antiseptic hand and skin surgical scrub.', null, pair('500 ml dispenser', 420, 'Case of 12 × 500 ml', 3680)),
     // Named only as companions on the Drez page: no segment, composition or trade pack size given.
-    product('drez-10-ointment', 'Drez 10% Ointment', null, null, 'Ointment', null, null, null,
+    product('drez-10-ointment', 'Drez 10% Ointment', null, null, 'Ointment', null, null, 'drez-ointment',
       pair('10 g tube', 78, 'Trade pack (size to be confirmed)', 1120)),
-    product('drez-gargle', 'Drez Gargle', null, null, 'Gargle', null, null, null,
+    product('drez-gargle', 'Drez Gargle', null, null, 'Gargle', null, null, 'drez-gargle',
       pair('100 ml bottle', 152, 'Trade pack (size to be confirmed)', 2480)),
     product('drez-10-tulle', 'Drez 10% Tulle', null, null, 'Tulle dressing', null, null, null,
-      pair('10 pouches', 340, 'Trade pack (size to be confirmed)', 2650))
+      pair('10 pouches', 340, 'Trade pack (size to be confirmed)', 2650)),
+    // JusDee names and strengths are as printed on the packs. Prices are placeholders.
+    product('jusdee-400-drops', 'JusDee 400 Drops', null, 'paediatrics', 'Oral drops', ['Cholecalciferol 400 IU/ml'],
+      'Cholecalciferol (vitamin D3) oral drops.', 'jusdee-400', [{ id: 'unit', label: 'Dropper bottle', mrp: 180, ptr: null, moq: 1 }]),
+    product('jusdee-800-drops', 'JusDee 800 Drops', null, 'paediatrics', 'Oral drops', ['Cholecalciferol 800 IU/ml'],
+      'Cholecalciferol (vitamin D3) oral drops.', 'jusdee-800', [{ id: 'unit', label: 'Dropper bottle', mrp: 210, ptr: null, moq: 1 }]),
+    product('jusdee-1000-tablets', 'JusDee 1000 Tablets', null, 'wellness', 'Tablets', ['Cholecalciferol IP 1000 IU'],
+      'Cholecalciferol (vitamin D3) tablets.', 'jusdee-1000', [{ id: 'unit', label: '3 × 10 tablets', mrp: 220, ptr: null, moq: 1 }])
   ];
 
   SP.kits = [

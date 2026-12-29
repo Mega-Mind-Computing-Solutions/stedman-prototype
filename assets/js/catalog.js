@@ -2,12 +2,13 @@
 (function () {
   const SP = window.SP, { $, $$, esc, store } = SP;
 
+  const SEGMENT_ICONS = { 'general-medicine': 'pill', 'hospital-care': 'hospital', dermatology: 'sparkles', dentistry: 'shield', paediatrics: 'baby', gynaecology: 'heart', orthopaedics: 'bone', wellness: 'leaf' };
   SP.pages.home = () => {
     $('#home-segments').innerHTML = SP.segments.map(s => {
       const n = SP.products.filter(p => p.segment === s.id).length;
-      return '<a class="card lift tile" href="products.html?segment=' + s.id + '"><h3>' + esc(s.name) + '</h3><span class="small muted">' + (n ? n + ' product' + (n > 1 ? 's' : '') + ' listed' : 'Enquire about this range') + '</span></a>';
+      return '<a class="card lift tile" href="products.html?segment=' + s.id + '">' + SP.icon(SEGMENT_ICONS[s.id]) + '<h3>' + esc(s.name) + '</h3><span class="small muted">' + (n ? n + ' product' + (n > 1 ? 's' : '') + ' listed' : 'Enquire about this range') + '</span></a>';
     }).join('');
-    const featured = () => { $('#featured').innerHTML = ['drez-10-solution', 'aminorich-capsules', 'dentasep-gel', 'xputum-ls-syrup'].map(id => SP.card(SP.product(id))).join(''); };
+    const featured = () => { $('#featured').innerHTML = ['drez-10-solution', 'jusdee-400-drops', 'jusdee-1000-tablets', 'drez-10-ointment'].map(id => SP.card(SP.product(id))).join(''); };
     featured();
     $('#lines').innerHTML = SP.published.lines.map(l => '<li class="row"><span data-icon="check"></span>' + esc(l) + '</li>').join('');
     $('#markets').innerHTML = SP.published.markets.map(m => '<li class="badge plain">' + esc(m) + '</li>').join('');
@@ -42,8 +43,9 @@
       group('form', 'Dosage form', unique(SP.products.map(p => p.form)).map(v => [v, v])) +
       group('ingredient', 'Active ingredient', unique(SP.products.flatMap(p => p.ingredients || [])).map(v => [v, v]));
 
-    const price = p => store.price(store.packsFor(p)[0]);
-    const sorters = { name: (a, b) => a.name.localeCompare(b.name), 'price-up': (a, b) => price(a) - price(b), 'price-down': (a, b) => price(b) - price(a) };
+    const price = p => { const k = store.packsFor(p)[0]; return k ? store.price(k) : Infinity; };
+    const sorters = { featured: (a, b) => !!b.img - !!a.img, // real photos first
+      name: (a, b) => a.name.localeCompare(b.name), 'price-up': (a, b) => price(a) - price(b), 'price-down': (a, b) => price(b) - price(a) };
 
     function draw() {
       let hits = SP.search(query).filter(p =>
@@ -117,6 +119,7 @@
     document.title = p.name + ' · Stedman Pharmaceuticals';
     const trade = store.mode() === 'trade';
     const packs = store.packsFor(p);
+    if (!packs.length) { root.innerHTML = '<div style="padding:48px 0"><h1 class="sr-only">' + esc(p.name) + '</h1>' + SP.empty('box', p.name + ' has no case pack listed', 'It is sold in retail packs only for now.', '<a class="btn" href="products.html">Browse products</a>') + '</div>'; return; }
     let chosen = packs[0], qty = store.minQty(chosen);
     const fact = (term, value) => '<dt>' + term + '</dt><dd>' + (value ? esc(value) : '<span class="muted">Not provided yet</span>') + '</dd>';
     const related = (p.companions || []).map(SP.product).concat(SP.products.filter(x => x.id !== p.id && x.segment && x.segment === p.segment && !(p.companions || []).includes(x.id))).slice(0, 4);
@@ -132,7 +135,7 @@
       (p.ingredients ? '<p><strong>Active ingredients:</strong> ' + esc(p.ingredients.join(', ')) + '</p>' : '') +
       '<section class="card stack" aria-label="Price and order"><fieldset class="stack"><legend>Pack size</legend>' + packs.map((k, i) =>
         '<label class="option"><input type="radio" name="pack" value="' + k.id + '"' + (i ? '' : ' checked') + '><span style="flex:1">' + esc(k.label) + (store.minQty(k) > 1 ? '<br><span class="small muted">Minimum ' + k.moq + '</span>' : '') + '</span><strong>' + SP.money(store.price(k)) + '</strong></label>').join('') + '</fieldset>' +
-      '<p class="small muted">' + (trade ? 'Trade price to retailer (PTR), excluding GST.' : 'MRP, including taxes. <a href="trade.html">Pharmacy or clinic? Sign in for trade prices.</a>') + '</p>' +
+      '<p class="small muted">' + (trade ? 'Trade price to retailer (PTR), excluding GST.' : 'MRP, including taxes. <a data-trade href="trade.html">Pharmacy or clinic? Sign in for trade prices.</a>') + '</p>' +
       '<div class="row"><div class="stepper" role="group" aria-label="Quantity"><button type="button" id="less" aria-label="Decrease quantity">' + SP.icon('minus') + '</button><input id="qty" inputmode="numeric" aria-label="Quantity" value="' + qty + '"><button type="button" id="more" aria-label="Increase quantity">' + SP.icon('plus') + '</button></div>' +
       '<button type="button" class="btn" id="buy" style="flex:1"></button></div>' +
       '<button type="button" class="btn secondary" id="save" aria-pressed="false"></button></section>' +

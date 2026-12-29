@@ -95,7 +95,7 @@
     };
     try { storage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
 
-    const mode = () => (state.trade && state.trade.status === 'approved' ? 'trade' : 'retail');
+    const mode = () => (SP.rules.trade && state.trade && state.trade.status === 'approved' ? 'trade' : 'retail');
     const price = k => (mode() === 'trade' ? k.ptr : k.mrp);
     const packsFor = p => p.packs.filter(k => price(k) != null);
     const minQty = k => (mode() === 'trade' ? k.moq : 1);

@@ -23,6 +23,7 @@
   });
 
   SP.pages.trade = () => {
+    if (!SP.rules.trade) { location.replace('index.html'); return; }
     const root = $('#trade');
     const draw = () => {
       const account = store.state.trade;
