@@ -162,7 +162,7 @@
           (r.raised.length ? ' Raised to the minimum: ' + r.raised.join(', ') + '.' : '') + (r.skipped.length ? ' Not available now: ' + r.skipped.join(', ') + '.' : ''),
           r.added ? { href: 'cart.html', label: 'View cart' } : null);
       } else if (d.unsave) {
-        store.toggleSaved(d.unsave);
+        if (store.state.saved.includes(d.unsave)) store.toggleSaved(d.unsave); // the card's heart may have removed it already
         drawWishlist(); $('#h-wishlist').focus(); SP.toast('Removed from wishlist');
       }
     });

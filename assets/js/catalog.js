@@ -51,8 +51,10 @@
     $('#home-needs').innerHTML = tiles(GROUPS.needs);
     // Staff can hide any product, so the list is topped up from the others.
     const picks = FEATURED.map(SP.product).filter(Boolean);
-    const featured = picks.concat(SP.products.filter(p => !picks.includes(p))).slice(0, 4);
+    const featured = picks.concat(SP.products.filter(p => !picks.includes(p))).slice(0, 8);
     $('#featured').innerHTML = featured.length ? featured.map(SP.card).join('') : '<div style="grid-column:1/-1">' + SP.empty('box', 'No products listed yet', 'Products will appear here.') + '</div>';
+    SP.carousel($('#featured'));
+    SP.banner($('#banner'));
     if (!SP.product('drez-10-solution')) $('#hero-product').remove();
     $('#lines').innerHTML = SP.published.lines.map(l => '<li class="row"><span data-icon="check"></span>' + esc(l) + '</li>').join('');
     $('#markets').innerHTML = SP.published.markets.map(m => '<li class="badge plain">' + esc(m) + '</li>').join('');
@@ -226,7 +228,7 @@
       '<nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><a href="products.html">Products</a>' +
       (p.segment ? '<span aria-hidden="true">/</span><a href="products.html?segment=' + encodeURIComponent(p.segment) + '">' + esc(SP.segmentName(p.segment)) + '</a>' : '') +
       '<span aria-hidden="true">/</span><span aria-current="page">' + esc(p.name) + '</span></nav>' +
-      '<div class="pdp"><div>' + SP.photo(p, '(min-width: 900px) 560px, 100vw') + (p.img ? '<button type="button" class="btn ghost" id="zoom-open">View larger image</button>' : '') + '</div>' +
+      '<div class="pdp"><div><div class="gallery" id="gallery"></div></div>' +
       '<div class="stack"><div class="row">' + (p.form ? '<span class="badge">' + esc(p.form) + '</span>' : '') + '<span class="badge" id="stock" role="status"></span>' + (p.offer ? '<span class="badge ok">' + esc(p.offer) + '</span>' : '') + '</div>' +
       '<h1>' + esc(p.name) + '</h1>' + (p.desc ? '<p class="muted">' + esc(p.desc) + '</p>' : '') +
       (p.ingredients ? '<p><strong>Active ingredients:</strong> ' + esc(p.ingredients.join(', ')) + '</p>' : '') +
@@ -246,7 +248,7 @@
       reviewSection(p) +
       (trade ? '<section class="band" aria-labelledby="tiers"><h2 id="tiers">Trade price list for this product</h2><div class="table-wrap"><table><thead><tr><th>Pack</th><th class="num">Minimum</th><th class="num">MRP</th><th class="num">PTR, excl. GST</th></tr></thead><tbody>' +
         packs.map(k => '<tr><td>' + esc(k.label) + '</td><td class="num">' + k.moq + '</td><td class="num">' + (k.mrp == null ? '—' : SP.money(k.mrp)) + '</td><td class="num">' + SP.money(k.ptr) + '</td></tr>').join('') + '</tbody></table></div></section>' : '') +
-      (related.length ? '<section class="band"><h2>Related products</h2><div class="grid products">' + related.map(SP.card).join('') + '</div></section>' : '') +
+      (related.length ? '<section class="band"><h2>Related products</h2><div class="rail" id="related" role="region" aria-label="Related products" tabindex="0">' + related.map(SP.card).join('') + '</div></section>' : '') +
       '<div class="buy-bar no-print"><div><strong id="bar-price"></strong><div class="small muted" id="bar-pack"></div></div><button type="button" class="btn" id="bar-buy">Add to cart</button></div>';
 
     const input = $('#qty');
@@ -307,7 +309,8 @@
       $('#review-done').textContent = 'Thank you. Your review waits for approval before it appears here.';
     });
     store.subscribe(draw);
-    if (p.img) $('#zoom-open').addEventListener('click', () => { $('#zoom-body').innerHTML = SP.photo(p, '560px', false); $('#zoom').showModal(); });
+    SP.gallery($('#gallery'), p);
+    SP.carousel($('#related'));
     draw();
   };
 })();

@@ -42,7 +42,9 @@
     heart: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
     bone: '<path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>',
     leaf: '<path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/>',
-    arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'
+    arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    save: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+    eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>'
   };
   SP.icon = name => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICONS[name] || '') + '</svg>';
   SP.icons = el => $$('[data-icon]', el).forEach(n => { n.outerHTML = SP.icon(n.dataset.icon); });
@@ -63,7 +65,10 @@
 
   SP.card = p => {
     const k = store.packsFor(p)[0], trade = store.mode() === 'trade';
-    return '<article class="card lift product">' + SP.photo(p, '(max-width: 479px) 45vw, 280px') +
+    const saved = store.state.saved.includes(p.id);
+    return '<article class="card lift product"><div class="media">' + SP.photo(p, '(max-width: 479px) 45vw, 280px') +
+      '<button type="button" class="card-btn save" data-save="' + p.id + '" aria-pressed="' + saved + '" aria-label="Save ' + esc(p.name) + '" title="Save for later">' + SP.icon('save') + '</button>' +
+      '<button type="button" class="card-btn look" data-quick="' + p.id + '" aria-haspopup="dialog" aria-label="Quick view of ' + esc(p.name) + '" title="Quick view">' + SP.icon('eye') + '</button></div>' +
       (p.segment ? '<span class="badge plain">' + esc(SP.segmentName(p.segment)) + '</span>' : '') +
       '<h3><a href="' + SP.productUrl(p) + '">' + esc(p.name) + '</a></h3>' +
       '<p class="small muted">' + esc(p.ingredients ? p.ingredients.join(', ') : p.form) + '</p>' +
@@ -73,6 +78,132 @@
       '<div class="foot-row"><div><span class="price">' + SP.money(store.price(k)) + '</span><span class="small muted">' + esc(k.label) + (trade ? ' · excl. GST' : ' · MRP') + (store.minQty(k) > 1 ? ' · min ' + store.minQty(k) : '') + '</span></div>' +
       (SP.shop.stock(p.id) < 1 ? '<span class="badge warn">Out of stock</span></div></article>' :
       '<button type="button" class="btn" data-add="' + p.id + '" data-pack="' + k.id + '" aria-label="Add ' + esc(p.name) + ', ' + esc(k.label) + ' to cart">' + SP.icon('plus') + 'Add</button></div></article>'));
+  };
+
+  // One dialog, filled for whichever product was asked for. Escape closes it and focus goes back to the card.
+  const quickPrice = k => '<span class="price">' + SP.money(store.price(k)) + '</span> <span class="small muted">' + (store.mode() === 'trade' ? 'excl. GST' : 'MRP') + (store.minQty(k) > 1 ? ' · min ' + store.minQty(k) : '') + '</span>';
+  SP.quickView = id => {
+    const p = SP.product(id);
+    if (!p) return;
+    let box = $('#quick');
+    if (!box) {
+      document.body.insertAdjacentHTML('beforeend', '<dialog id="quick" aria-labelledby="quick-name"></dialog>');
+      box = $('#quick');
+      box.addEventListener('change', e => {
+        const shown = SP.product(box.dataset.product), k = store.packsFor(shown).find(x => x.id === e.target.value);
+        $('.quick-price', box).innerHTML = quickPrice(k);
+        const add = $('[data-add]', box);
+        if (add) { add.dataset.pack = k.id; add.setAttribute('aria-label', 'Add ' + shown.name + ', ' + k.label + ' to cart'); }
+        $('[role=status]', box).textContent = '';
+      });
+    }
+    const packs = store.packsFor(p), k = packs[0], out = SP.shop.stock(p.id) < 1;
+    box.dataset.product = p.id;
+    box.innerHTML = '<div class="head"><h2 id="quick-name">' + esc(p.name) + '</h2><button type="button" class="icon-btn" data-close aria-label="Close quick view">' + SP.icon('close') + '</button></div>' +
+      '<div class="body stack">' + SP.photo(p, '(max-width: 479px) 90vw, 520px') +
+      '<p class="small muted">' + esc(p.ingredients ? p.ingredients.join(', ') : p.form) + '</p>' + (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') +
+      (k ? '<fieldset class="quick-packs"><legend>Pack size</legend>' + packs.map((x, i) => '<label><input type="radio" name="quick-pack" value="' + x.id + '"' + (i ? '' : ' checked') + '> ' + esc(x.label) + '</label>').join('') + '</fieldset><div class="quick-price">' + quickPrice(k) + '</div>' : '<p class="muted">' + (store.mode() === 'trade' ? 'No case pack listed' : 'Not available') + '</p>') +
+      (k && out ? '<span class="badge warn">Out of stock</span>' : '') +
+      (k && !out ? '<button type="button" class="btn block" data-add="' + p.id + '" data-pack="' + k.id + '" aria-label="Add ' + esc(p.name) + ', ' + esc(k.label) + ' to cart">' + SP.icon('plus') + 'Add to cart</button>' : '') +
+      '<p class="small" role="status"></p><a href="' + SP.productUrl(p) + '">View full details</a></div>';
+    box.showModal();
+    $$('.photo img', box).forEach(img => { if (img.complete) settle(img); });
+  };
+
+  // Product photos. Thumbnails, arrows and swipe appear when a product has more than one (p.img plus p.gallery).
+  SP.gallery = (box, p) => {
+    const shots = p.img ? [p.img].concat(p.gallery || []) : [], many = shots.length > 1;
+    const photo = (img, sizes, note) => SP.photo(Object.assign({}, p, { img }), sizes, note);
+    let at = 0;
+    box.innerHTML = '<div class="stage"><div class="shot"></div>' + (many ? '<button type="button" class="slide-btn prev" data-go="-1" aria-label="Previous photo">' + SP.icon('arrow') + '</button><button type="button" class="slide-btn next" data-go="1" aria-label="Next photo">' + SP.icon('arrow') + '</button>' : '') + '</div>' +
+      (many ? '<div class="thumbs" role="group" aria-label="Photos">' + shots.map((img, i) => '<button type="button" data-shot="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + shots.length + '"><img src="assets/img/' + img + '-320.webp" alt="" width="64" height="64"></button>').join('') + '</div>' : '') +
+      (shots.length ? '<p class="small muted zoom-hint">Point at the photo to zoom, or click it to open it.</p><button type="button" class="btn ghost" data-larger aria-haspopup="dialog">View larger image</button>' : '');
+    const shot = box.querySelector('.shot');
+    const show = i => {
+      at = (i + shots.length) % shots.length || 0;
+      shot.innerHTML = photo(shots[at], '(min-width: 900px) 560px, 100vw');
+      $$('.photo img', shot).forEach(img => { if (img.complete) settle(img); });
+      $$('[data-shot]', box).forEach((b, n) => b.setAttribute('aria-current', String(n === at)));
+    };
+    const larger = () => { $('#zoom-body').innerHTML = photo(shots[at], '1440px', false); $('#zoom-body').classList.remove('big'); $('#zoom').showModal(); };
+    const zoom = e => {
+      const img = shot.querySelector('img');
+      if (!img || e.pointerType !== 'mouse') return;
+      const r = shot.getBoundingClientRect();
+      img.style.transformOrigin = (e.clientX - r.left) / r.width * 100 + '% ' + (e.clientY - r.top) / r.height * 100 + '%';
+      img.style.transform = 'scale(2.4)';
+    };
+    if (!shots.length) { shot.innerHTML = SP.photo(p); return; }
+    shot.onpointermove = zoom;
+    shot.onpointerleave = () => { const img = shot.querySelector('img'); if (img) img.style.transform = ''; };
+    let from = null, swiped = false;
+    shot.onpointerdown = e => { from = e.pointerType === 'mouse' ? null : e.clientX; swiped = false; };
+    shot.onpointerup = e => { if (from !== null && many && Math.abs(e.clientX - from) > 40) { swiped = true; show(at + (e.clientX < from ? 1 : -1)); } from = null; };
+    shot.onclick = () => { if (!swiped) larger(); };
+    box.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.go) show(at + Number(b.dataset.go));
+      else if (b.dataset.shot) show(Number(b.dataset.shot));
+      else if (b.hasAttribute('data-larger')) larger();
+    };
+    // In the larger view a tap zooms in, and the picture can then be scrolled around.
+    $('#zoom-body').onclick = e => { if (e.target.tagName === 'IMG') $('#zoom-body').classList.toggle('big'); };
+    show(0);
+  };
+
+  // Sliding banner. It moves by itself unless paused, pointed at, focused, hidden, or the visitor prefers less motion.
+  SP.banner = root => {
+    if (!root) return;
+    const track = $('.banner-track', root), slides = $$('.slide', root), dots = $('.banner-dots', root), pause = $('[data-pause]', root);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let at = 0, paused = calm, held = false;
+    dots.innerHTML = slides.map((s, i) => '<button type="button" data-dot="' + i + '" aria-label="Slide ' + (i + 1) + ' of ' + slides.length + '"></button>').join('');
+    const mark = i => {
+      at = i;
+      slides.forEach((s, n) => { s.inert = n !== i; });
+      $$('[data-dot]', dots).forEach((d, n) => d.setAttribute('aria-current', String(n === i)));
+    };
+    const go = i => { const n = (i + slides.length) % slides.length; mark(n); track.scrollTo({ left: n * track.clientWidth, behavior: calm ? 'auto' : 'smooth' }); };
+    const label = () => { pause.textContent = paused ? 'Play' : 'Pause'; };
+    root.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.slide) go(at + Number(b.dataset.slide));
+      else if (b.dataset.dot) go(Number(b.dataset.dot));
+      else { paused = !paused; label(); }
+    });
+    // A swipe moves the track itself; follow it once it settles.
+    let settled;
+    track.addEventListener('scroll', () => { clearTimeout(settled); settled = setTimeout(() => mark(Math.round(track.scrollLeft / track.clientWidth)), 120); }, { passive: true });
+    root.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') held = true; });
+    root.addEventListener('pointerleave', () => { held = false; });
+    setInterval(() => { if (!paused && !held && !document.hidden && !root.contains(document.activeElement) && !document.querySelector('dialog[open]')) go(at + 1); }, 5000);
+    mark(0);
+    label();
+  };
+
+  // Arrow buttons for a sideways row of product cards; they hide when everything already fits.
+  SP.carousel = rail => {
+    if (!rail || rail.parentNode.classList.contains('carousel')) return;
+    const box = document.createElement('div');
+    box.className = 'carousel';
+    rail.before(box);
+    box.innerHTML = '<button type="button" class="slide-btn prev" aria-label="Previous products">' + SP.icon('arrow') + '</button><button type="button" class="slide-btn next" aria-label="Next products">' + SP.icon('arrow') + '</button>';
+    box.prepend(rail);
+    const prev = box.querySelector('.prev'), next = box.querySelector('.next');
+    const update = () => {
+      const max = rail.scrollWidth - rail.clientWidth;
+      prev.hidden = next.hidden = max < 8;
+      prev.disabled = rail.scrollLeft < 8;
+      next.disabled = rail.scrollLeft > max - 8;
+    };
+    const move = by => rail.scrollBy({ left: by * rail.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    prev.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    rail.addEventListener('scroll', update, { passive: true });
+    new ResizeObserver(update).observe(rail);
+    update();
   };
 
   SP.search = q => {
@@ -220,10 +351,18 @@
       else if (t.hasAttribute('data-cart-open') && document.body.dataset.page !== 'cart') { e.preventDefault(); cart.showModal(); }
       else if (t.hasAttribute('data-search-open')) openSearch();
       else if (t.hasAttribute('data-menu-open')) menu.showModal();
-      else if (t.dataset.add) {
+      else if (t.dataset.quick) SP.quickView(t.dataset.quick);
+      else if (t.dataset.save) {
+        const on = store.toggleSaved(t.dataset.save);
+        $$('[data-save="' + t.dataset.save + '"]').forEach(b => b.setAttribute('aria-pressed', String(on)));
+        SP.toast(on ? 'Saved on this device' : 'Removed from saved', on ? { href: 'orders.html#saved', label: 'View saved' } : null);
+      } else if (t.dataset.add) {
         const n = store.add(t.dataset.add, t.dataset.pack, Number(t.dataset.qty) || 1);
         if (n) { SP.toast('Added ' + n + ' × ' + SP.product(t.dataset.add).name, { href: 'cart.html', label: 'View cart' }); SP.added(t); SP.track('add_to_cart', { id: t.dataset.add, qty: n }); }
         else SP.toast('No more stock is available for ' + SP.product(t.dataset.add).name + '.');
+        // The toast sits behind an open dialog, so quick view says the result itself.
+        const status = t.closest('#quick') && $('#quick [role=status]');
+        if (status) status.textContent = n ? 'Added ' + n + ' to your cart.' : 'No more stock is available.';
       } else if (t.dataset.step) {
         const [p, k] = t.dataset.line.split('|');
         const line = store.lines().find(l => l.productId === p && l.packId === k);
