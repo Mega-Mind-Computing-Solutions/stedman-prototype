@@ -16,6 +16,12 @@
   const RAIL = 'stedman.staff.rail';
   const railed = () => { try { return localStorage.getItem(RAIL) === '1'; } catch (e) { return false; } };
   const PANEL = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>';
+  const DENSITY = 'stedman.staff.density', THEME = 'stedman.staff.theme';
+  const saved = key => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+  const keep = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
+  const osDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (saved(THEME) ? saved(THEME) === 'dark' : osDark.matches);
+  const isCompact = () => saved(DENSITY) === 'compact';
   let memoryRole = null;
   const role = () => { let r = memoryRole; try { r = sessionStorage.getItem(SESSION); } catch (e) {} return ROLES[r] ? r : null; };
   const setRole = r => { memoryRole = r; try { if (r) sessionStorage.setItem(SESSION, r); else sessionStorage.removeItem(SESSION); } catch (e) {} };
@@ -39,14 +45,38 @@
     chev: '<path d="m9 18 6-6-6-6"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
     rupee: '<path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/>',
-    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>'
+    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    rows: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 9H3"/><path d="M21 15H3"/>'
   });
   const icon = SP.icon;
   // Cells are HTML, so callers escape any text they put in them. attrs adds attributes to each row.
-  const table = (heads, rows, numeric, attrs) => {
+  // list makes the table sortable and paged: { key, values: sort values per row (null uses the cell text), ids, names and bulk: rows can be picked }.
+  const slug = h => h.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const pickBox = (id, name) => '<label class="adm-tick"><input type="checkbox" data-pick value="' + esc(id) + '" aria-label="Select ' + esc(name) + '"></label>';
+  const allBox = label => '<label class="adm-tick"><input type="checkbox" data-all aria-label="' + label + '"></label>';
+  const bulkBar = acts => '<div class="adm-bulk no-print" data-bulk role="group" aria-label="Actions for selected rows" hidden><strong data-picked role="status"></strong>' +
+    '<button type="button" class="btn ghost" data-act="pick-all" hidden></button>' + acts.map(([act, label]) => '<button type="button" class="btn secondary" data-act="' + act + '">' + label + '</button>').join('') +
+    '<button type="button" class="btn ghost" data-act="pick-none">Clear selection</button></div>';
+  const pager = '<nav class="adm-pager no-print" aria-label="Pages" hidden><button type="button" class="btn secondary" data-act="page" data-id="-1">Previous</button><span class="small muted" role="status"></span><button type="button" class="btn secondary" data-act="page" data-id="1">Next</button></nav>';
+  const table = (heads, rows, numeric, attrs, list) => {
     const cls = i => ((numeric || []).includes(i) ? ' class="num"' : heads[i] === 'Actions' ? ' class="act"' : '');
-    return '<div class="table-wrap"><table class="stackable"><thead><tr>' + heads.map((h, i) => '<th scope="col"' + cls(i) + '>' + h + '</th>').join('') + '</tr></thead><tbody>' +
-      rows.map((r, n) => '<tr' + (attrs ? ' ' + attrs[n] : '') + '>' + r.map((c, i) => '<td data-label="' + esc(heads[i]) + '"' + cls(i) + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+    const sortable = i => !!list && heads[i] !== 'Actions';
+    const pick = !!list && !!list.ids;
+    const head = (h, i) => '<th scope="col"' + cls(i) + (sortable(i) ? ' aria-sort="none"' : '') + '>' + (pick && !i ? allBox('Select all on this page') : '') +
+      (sortable(i) ? '<button type="button" class="adm-sort" data-act="sort" data-id="' + slug(h) + '">' + h + '<span aria-hidden="true"></span></button>' : h) + '</th>';
+    const cell = (c, i, n) => {
+      const v = list && list.values && list.values[n][i];
+      return '<td data-label="' + esc(heads[i]) + '"' + cls(i) + (v == null ? '' : ' data-v="' + esc(v) + '"') + '>' + (pick && !i ? pickBox(list.ids[n], list.names[n]) : '') + c + '</td>';
+    };
+    const html = '<div class="table-wrap"><table class="stackable"><thead><tr>' + heads.map(head).join('') + '</tr></thead><tbody>' +
+      rows.map((r, n) => '<tr' + (attrs ? ' ' + attrs[n] : '') + '>' + r.map((c, i) => cell(c, i, n)).join('') + '</tr>').join('') + '</tbody></table></div>';
+    if (!list) return html;
+    // A phone has no column headings, so it gets a list to sort with.
+    const orders = heads.filter((h, i) => sortable(i)).flatMap(h => [[slug(h) + ':asc', h + ', ascending'], [slug(h) + ':desc', h + ', descending']]);
+    const phone = '<div class="adm-phone no-print">' + (pick ? '<label class="check"><input type="checkbox" data-all>Select page</label>' : '') +
+      '<label class="adm-pick"><span class="sr-only">Sort by</span><select data-sortpick>' + options([['', 'Default order']].concat(orders), '') + '</select></label></div>';
+    return '<div class="adm-box" data-list="' + list.key + '">' + phone + (pick ? bulkBar(list.bulk) : '') + html + pager + '</div>';
   };
   const options = (list, chosen) => list.map(([v, label]) => '<option value="' + esc(v) + '"' + (String(v) === String(chosen) ? ' selected' : '') + '>' + esc(label) + '</option>').join('');
   const input = (name, label, value, attrs) => '<label>' + label + '<input name="' + name + '" value="' + esc(value) + '" ' + (attrs || '') + '></label>';
@@ -71,6 +101,83 @@
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const isoDay = text => { const [d, m, y] = String(text).split(' '); return y ? y + '-' + String(MONTHS.indexOf(String(m).slice(0, 3)) + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0') : ''; };
   const phoneKey = v => String(v || '').toLowerCase().replace(/[\s-]/g, '').replace(/^\+91/, '');
+
+  /* ---------- Address state and lists ---------- */
+  // #screen/id?q=&f=&sort=&dir=&page= : filters, sort and page travel with the address, so a view can be shared and Back works.
+  const PAGE_SIZE = 10;
+  const address = () => {
+    const hash = location.hash.slice(1), cut = hash.indexOf('?');
+    return { path: (cut < 0 ? hash : hash.slice(0, cut)) || 'dashboard', params: new URLSearchParams(cut < 0 ? '' : hash.slice(cut + 1)) };
+  };
+  let here = 'dashboard', query = new URLSearchParams();
+  const picked = new Set();
+  const lastQuery = {}; // so the menu returns to a list as it was left
+  const hrefTo = screen => '#' + screen + (lastQuery[screen] ? '?' + lastQuery[screen] : '');
+  const q = () => query.get('q') || '';
+  const param = (box, k) => query.get((box.dataset.list ? box.dataset.list + '.' : '') + k);
+  const paramName = (box, k) => (box.dataset.list ? box.dataset.list + '.' : '') + k;
+  const itemsOf = box => { const body = $('tbody', box); return body ? Array.from(body.rows) : $$(':scope > article', box); };
+  const shownItems = box => itemsOf(box).filter(r => !r.hidden && !r.classList.contains('adm-off'));
+  const compare = (a, b) => (a !== '' && b !== '' && !isNaN(a) && !isNaN(b) ? a - b : a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));
+
+  // Sorts, filters and pages one list where it stands, so anything typed in a row is kept.
+  function arrange(box) {
+    const items = itemsOf(box);
+    items.forEach((r, i) => { if (!r.dataset.i) r.dataset.i = i; });
+    const sorts = $$('[data-act=sort]', box), by = sorts.find(b => b.dataset.id === param(box, 'sort')), dir = param(box, 'dir') === 'desc' ? -1 : 1;
+    if ($('tbody', box)) {
+      const value = r => { const c = r.cells[by.closest('th').cellIndex]; return c.dataset.v != null ? c.dataset.v : c.textContent.trim(); };
+      items.sort((a, b) => (by ? compare(value(a), value(b)) * dir : 0) || a.dataset.i - b.dataset.i);
+      items.forEach(r => r.parentNode.appendChild(r));
+    }
+    sorts.forEach(b => b.closest('th').setAttribute('aria-sort', b !== by ? 'none' : dir > 0 ? 'ascending' : 'descending'));
+    const order = $('[data-sortpick]', box);
+    if (order) order.value = by ? by.dataset.id + ':' + (dir > 0 ? 'asc' : 'desc') : '';
+    const scope = box.closest('[data-noun]');
+    if (scope) {
+      const words = q().trim().toLowerCase(), pick = $('select[data-filter]', scope);
+      const tag = pick ? pick.value : '';
+      items.forEach(r => { r.hidden = !($('td', r).textContent.toLowerCase().includes(words) && (!tag || r.dataset.tag === tag)); });
+    }
+    const matched = items.filter(r => !r.hidden);
+    const pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE)), at = Math.min(pages, Math.max(1, parseInt(param(box, 'page'), 10) || 1));
+    items.forEach(r => r.classList.remove('adm-off'));
+    matched.forEach((r, i) => r.classList.toggle('adm-off', i < (at - 1) * PAGE_SIZE || i >= at * PAGE_SIZE));
+    const nav = $('.adm-pager', box);
+    if (nav) {
+      nav.hidden = pages < 2;
+      $('span', nav).textContent = 'Page ' + at + ' of ' + pages + ' · ' + matched.length + ' in all';
+      const [prev, next] = $$('button', nav), held = document.activeElement;
+      nav.dataset.page = at;
+      prev.disabled = at <= 1; next.disabled = at >= pages;
+      if ((held === prev || held === next) && held.disabled) (held === prev ? next : prev).focus();
+    }
+    if (scope) {
+      $('[data-count]', scope).textContent = matched.length + ' of ' + items.length + ' ' + scope.dataset.noun;
+      $('[data-none]', scope).hidden = matched.length > 0;
+      $('.table-wrap', box).hidden = !matched.length;
+    }
+    // A row that has left the list (approved from its own card, say) is no longer selected.
+    if ($('[data-bulk]', box)) {
+      const present = new Set($$('[data-pick]', box).map(c => c.value));
+      picked.forEach(id => { if (!present.has(id)) picked.delete(id); });
+    }
+    syncPicks(box);
+  }
+  function syncPicks(box) {
+    const bar = $('[data-bulk]', box);
+    if (!bar) return;
+    $$('[data-pick]', box).forEach(c => { c.checked = picked.has(c.value); });
+    const shown = shownItems(box), on = shown.filter(r => $('[data-pick]', r).checked).length, matched = itemsOf(box).filter(r => !r.hidden).length;
+    $$('[data-all]', box).forEach(c => { c.checked = on > 0 && on === shown.length; c.indeterminate = on > 0 && on < shown.length; });
+    bar.hidden = !picked.size;
+    $('[data-picked]', bar).textContent = picked.size + ' selected';
+    const all = $('[data-act=pick-all]', bar);
+    all.hidden = !(on && on === shown.length && picked.size < matched);
+    all.textContent = 'Select all ' + matched;
+  }
+  // With no list left to pick from (an emptied review tab, say), nothing stays picked.
+  const arrangeAll = () => { if (!$('#admin [data-bulk]')) picked.clear(); $$('#admin [data-list]').forEach(arrange); };
 
   /* ---------- CSV ---------- */
   // A cell that a spreadsheet would run as a formula gets a leading quote; import removes it.
@@ -183,13 +290,17 @@
   const view = {};
   // What a screen adds to the page heading: its own title (text), a line under it and buttons (HTML), and a way back.
   let page = {};
-  let importText = '', report = { from: '', to: '', samples: true }, orderFilter = { status: '', q: '' }, reviewTab = 'pending', customerQuery = '', seoPage = 'home', seoProduct = '';
+  let importText = '', seoPage = 'home', seoProduct = '';
+  const isDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+  const reportFilter = () => ({ from: isDate(query.get('from')), to: isDate(query.get('to')), samples: query.get('samples') !== '0' });
+  const orderStatus = () => (SP.statuses.includes(query.get('f')) ? query.get('f') : '');
+  const reviewTab = () => (['approved', 'rejected'].includes(query.get('f')) ? query.get('f') : 'pending');
   const OPEN = ['Received', 'Confirmed', 'Packed'];
 
   const sampleButton = () => button('seed', '', 'Load sample orders');
   const tile = (label, value, ico, to) => (to ? '<a class="adm-tile" href="#' + to + '">' : '<div class="adm-tile">') + '<span class="adm-tile-ico">' + icon(ico) + '</span><span class="adm-tile-label">' + label + '</span><strong>' + value + '</strong>' + (to ? '<span class="adm-tile-go">Open' + icon('chev') + '</span></a>' : '</div>');
   const section = (title, help, body) => '<section class="card stack"><div><h2>' + title + '</h2>' + (help ? '<p class="small muted">' + help + '</p>' : '') + '</div>' + body + '</section>';
-  const toolbar = (label, picks, total, noun) => '<div class="adm-toolbar">' + search(label, '', 'data-filter') + '<label class="adm-pick"><span class="sr-only">Show</span><select data-filter>' + options(picks, '') + '</select></label>' +
+  const toolbar = (label, picks, total, noun) => '<div class="adm-toolbar">' + search(label, q(), 'data-filter') + (picks ? '<label class="adm-pick"><span class="sr-only">Show</span><select data-filter>' + options(picks, query.get('f') || '') + '</select></label>' : '') +
     '<p class="adm-count small muted" data-count role="status">' + total + ' of ' + total + ' ' + noun + '</p></div>';
 
   // One series of bars drawn with CSS. Every bar is also a list item that states its figures, and the line under the chart repeats the one pointed at.
@@ -242,6 +353,7 @@
   };
 
   function reportData() {
+    const report = reportFilter();
     const orders = retailOrders().filter(o => {
       const day = isoDay(o.date);
       return (report.samples || !o.sample) && (!report.from || day >= report.from) && (!report.to || day <= report.to);
@@ -259,7 +371,8 @@
   }
 
   view.reports = () => {
-    const r = reportData(), live = r.orders.filter(o => !stopped(o));
+    const r = reportData(), report = reportFilter(), live = r.orders.filter(o => !stopped(o));
+    const byStatus = SP.statuses.map(s => [s, r.orders.filter(o => o.status === s)]).filter(x => x[1].length);
     page.sub = 'Sales, products and order status for the dates you choose.';
     page.actions = sampleButton() + button('report-csv', '', icon('download') + 'Export CSV') + button('print', '', icon('print') + 'Print');
     const filters = '<form data-form="report" class="card adm-filter no-print">' + input('from', 'From', report.from, 'type="date"') + input('to', 'To', report.to, 'type="date"') +
@@ -269,9 +382,10 @@
     return filters + '<div class="adm-tiles">' + tile('Orders', r.orders.length, 'clipboard') + tile('Net sales', money(sum(r.orders, net)), 'rupee') + tile('Average order', money(live.length ? Math.round(sum(live, net) / live.length * 100) / 100 : 0), 'chart') +
       tile('Refunded', money(sum(r.orders, o => (o.refund ? o.refund.amount : 0))), 'swap') + tile('Cancelled', r.orders.filter(o => o.status === 'Cancelled').length, 'close') + '</div>' +
       card('Sales by day', (days.length > 1 && days.some(d => d.net > 0) ? dayChart(days) + (r.days.length > 31 ? '<p class="small muted">The chart shows the latest 31 days with orders. The table lists them all.</p>' : '') : '') +
-        table(['Date', 'Orders', 'Net sales'], r.days.map(d => [esc(d.date), d.orders, money(sum([d], x => x.net))]), [1, 2]), r.orders.some(o => o.sample) ? badge('Includes sample orders', 'plain') : '') +
-      '<div class="adm-two">' + card('Sales by product', table(['Product', 'Packs sold', 'Value'], r.products.map(p => [esc(p.name), p.qty, money(p.value)]), [1, 2]) + '<p class="small muted">Product value is before coupons and delivery, and leaves out cancelled and refunded orders.</p>') +
-      card('Orders by status', table(['Status', 'Orders', 'Order value'], SP.statuses.map(s => [s, r.orders.filter(o => o.status === s)]).filter(x => x[1].length).map(([s, list]) => [statusBadge(s), list.length, money(sum(list, o => o.total))]), [1, 2])) + '</div>';
+        table(['Date', 'Orders', 'Net sales'], r.days.map(d => [esc(d.date), d.orders, money(sum([d], x => x.net))]), [1, 2], null, { key: 'day', values: r.days.map(d => [isoDay(d.date), d.orders, d.net]) }), r.orders.some(o => o.sample) ? badge('Includes sample orders', 'plain') : '') +
+      '<div class="adm-two">' + card('Sales by product', table(['Product', 'Packs sold', 'Value'], r.products.map(p => [esc(p.name), p.qty, money(p.value)]), [1, 2], null, { key: 'sold', values: r.products.map(p => [p.name, p.qty, p.value]) }) + '<p class="small muted">Product value is before coupons and delivery, and leaves out cancelled and refunded orders.</p>') +
+      card('Orders by status', table(['Status', 'Orders', 'Order value'], byStatus.map(([s, list]) => [statusBadge(s), list.length, money(sum(list, o => o.total))]), [1, 2], null,
+        { key: 'status', values: byStatus.map(([s, list]) => [SP.statuses.indexOf(s), list.length, sum(list, o => o.total)]) })) + '</div>';
   };
 
   view.products = () => {
@@ -281,7 +395,8 @@
     return '<div data-noun="products">' + toolbar('Search products', [['', 'All products'], ['shown', 'Shown in shop'], ['hidden', 'Hidden']], list.length, 'products') +
       '<div class="card flush">' + table(['Product', 'Brand', 'Segment', 'MRP', 'Shown in shop', 'Actions'], list.map(p => [
         '<a href="#product/' + p.id + '"><strong>' + esc(p.name) + '</strong></a>' + (p.offer ? ' ' + badge(p.offer, 'ok') : ''), esc(p.brand || '—'), esc(p.segment ? SP.segmentName(p.segment) : '—'),
-        retailPacks(p).map(k => money(k.mrp)).join(' / ') || '—', p.hidden ? badge('Hidden', 'dot warn') : badge('Shown', 'dot ok'), link('product/' + p.id, 'Edit<span class="sr-only"> ' + esc(p.name) + '</span>', 'ghost')]), [3], list.map(p => 'data-tag="' + (p.hidden ? 'hidden' : 'shown') + '"')) +
+        retailPacks(p).map(k => money(k.mrp)).join(' / ') || '—', p.hidden ? badge('Hidden', 'dot warn') : badge('Shown', 'dot ok'), link('product/' + p.id, 'Edit<span class="sr-only"> ' + esc(p.name) + '</span>', 'ghost')]), [3], list.map(p => 'data-tag="' + (p.hidden ? 'hidden' : 'shown') + '"'),
+        { key: '', values: list.map(p => [p.name, null, null, retailPacks(p).length ? retailPacks(p)[0].mrp : '', null]), ids: list.map(p => p.id), names: list.map(p => p.name), bulk: [['bulk-hide', 'Hide from shop'], ['bulk-show', 'Show in shop']] }) +
       none('No products match', 'Try another search or filter.') + '</div></div>';
   };
 
@@ -313,7 +428,7 @@
     page.sub = 'Sample quantities, counted in packs of any size. Only the numbers you change are saved.';
     return '<div data-noun="products">' + toolbar('Search products', [['', 'All stock levels'], ['out', 'Out of stock'], ['low', 'Low (under ' + LOW_STOCK + ')'], ['ok', 'In stock']], list.length, 'products') +
       '<form data-form="stock" class="adm-form" novalidate><div class="card flush">' + table(['Product', 'Status', 'Stock'], list.map(p => ['<strong>' + esc(p.name) + '</strong>', p.stock < 1 ? badge('Out of stock', 'dot danger') : p.stock < LOW_STOCK ? badge('Low', 'dot warn') : badge('In stock', 'dot ok'),
-        '<input type="number" min="0" step="1" name="' + p.id + '" value="' + p.stock + '" aria-label="Stock of ' + esc(p.name) + '">']), null, list.map(p => 'data-tag="' + level(p) + '"')) +
+        '<input type="number" min="0" step="1" name="' + p.id + '" value="' + p.stock + '" aria-label="Stock of ' + esc(p.name) + '">']), null, list.map(p => 'data-tag="' + level(p) + '"'), { key: '', values: list.map(p => [p.name, p.stock < 1 ? 0 : p.stock < LOW_STOCK ? 1 : 2, p.stock]) }) +
       none('No products match', 'Try another search or stock level.') + '</div><div class="adm-save"><button class="btn">Save stock</button></div></form></div>';
   };
 
@@ -324,7 +439,7 @@
       const plan = planImport(importText);
       preview = plan.error ? '<p class="alert error" role="alert">' + esc(plan.error) + '</p>'
         : card(step(3, 'Preview'), '<p role="status">' + plan.rows.length + ' rows read, ' + plan.rows.filter(r => r.errors.length).length + ' with errors, ' + plan.changes.length + ' products to add or update.</p>' +
-          table(['Line', 'Id', 'Result'], plan.rows.map(r => [r.line, esc(r.id || '—'), r.errors.length ? '<span class="field-error">' + esc(r.result) + '</span>' : esc(r.result)])) +
+          table(['Line', 'Id', 'Result'], plan.rows.map(r => [r.line, esc(r.id || '—'), r.errors.length ? '<span class="field-error">' + esc(r.result) + '</span>' : esc(r.result)]), null, null, { key: '' }) +
           '<div class="row">' + (plan.changes.length ? button('apply-import', '', 'Apply ' + plan.changes.length + ' change' + (plan.changes.length === 1 ? '' : 's'), 'primary') : '') + button('clear-import', '', 'Clear') + '</div>');
     }
     page.sub = 'Move the product list to a spreadsheet and back.';
@@ -335,19 +450,20 @@
   };
 
   const orderRows = () => {
-    const all = retailOrders(), q = orderFilter.q.toLowerCase();
-    const list = all.filter(o => (!orderFilter.status || o.status === orderFilter.status) && (o.id + ' ' + buyerName(o)).toLowerCase().includes(q));
+    const all = retailOrders(), words = q().toLowerCase(), status = orderStatus();
+    const list = all.filter(o => (!status || o.status === status) && (o.id + ' ' + buyerName(o)).toLowerCase().includes(words));
     if (!all.length) return SP.empty('clipboard', 'No orders yet', 'Place an order in the shop, or load sample orders.', sampleButton());
     if (!list.length) return SP.empty('search', 'No orders match', 'Try another search or status.', button('clear-filters', '', 'Clear filters'));
     return '<p class="adm-count small muted" role="status">' + list.length + ' of ' + all.length + ' orders</p>' +
       table(['Order', 'Date', 'Customer', 'Payment', 'Status', 'Total', 'Actions'], list.map(o => [orderLink(o), esc(o.date), esc(buyerName(o)), esc(o.payment || '—'), statusBadge(o.status), money(o.total),
-        link('order/' + encodeURIComponent(o.id), 'View<span class="sr-only"> order ' + esc(o.id) + '</span>', 'ghost')]), [5]);
+        link('order/' + encodeURIComponent(o.id), 'View<span class="sr-only"> order ' + esc(o.id) + '</span>', 'ghost')]), [5], null,
+        { key: '', values: list.map(o => [o.id, isoDay(o.date), null, null, SP.statuses.indexOf(o.status), o.total]), ids: list.map(o => o.id), names: list.map(o => 'order ' + o.id), bulk: [['bulk-advance', 'Advance to next status']] });
   };
   view.orders = () => {
     page.sub = 'Find an order, then open it to change its status, print or refund.';
     page.actions = sampleButton();
-    return '<form data-form="filter" class="adm-toolbar">' + search('Search by order number or customer', orderFilter.q, 'name="q" data-live="order-q"') +
-      '<label class="adm-pick"><span class="sr-only">Status</span><select name="status" data-live="order-status">' + options([['', 'All statuses']].concat(SP.statuses.map(s => [s, s])), orderFilter.status) + '</select></label></form>' +
+    return '<form data-form="filter" class="adm-toolbar">' + search('Search by order number or customer', q(), 'name="q" data-live="order-q"') +
+      '<label class="adm-pick"><span class="sr-only">Status</span><select name="status" data-live="order-status">' + options([['', 'All statuses']].concat(SP.statuses.map(s => [s, s])), orderStatus()) + '</select></label></form>' +
       '<div class="card flush" id="rows">' + orderRows() + '</div>' + (store.allOrders().length > retailOrders().length ? '<p class="small muted">Trade orders are not shown: the trade portal is out of scope.</p>' : '');
   };
 
@@ -399,25 +515,28 @@
     return Array.from(list.values());
   }
   const customerRows = () => {
-    const all = customers(), q = customerQuery.toLowerCase();
-    const list = all.filter(c => (c.name + ' ' + c.contact).toLowerCase().includes(q));
+    const all = customers(), words = q().toLowerCase();
+    const list = all.filter(c => (c.name + ' ' + c.contact).toLowerCase().includes(words));
     if (!all.length) return SP.empty('users', 'No customers yet', 'Customers appear after an order or a sign-in in this browser.');
     if (!list.length) return SP.empty('search', 'No customers match', 'Try another name, phone number or email.', button('clear-filters', '', 'Clear search'));
     return '<p class="adm-count small muted" role="status">' + list.length + ' of ' + all.length + ' customers</p>' +
       table(['Name', 'Phone or email', 'Account', 'Orders', 'Spent'], list.map(c => ['<strong>' + esc(c.name || 'Not given') + '</strong>', esc(c.contact || '—'), c.account ? badge('Signed up', 'dot ok') : badge('Guest', 'plain'),
-        '<div>' + (c.orders.map(orderLink).join('<br>') || 'None') + '</div>', money(sum(c.orders, net))]), [4]);
+        '<div>' + (c.orders.map(orderLink).join('<br>') || 'None') + '</div>', money(sum(c.orders, net))]), [4], null,
+        { key: '', values: list.map(c => [c.name || 'Not given', null, null, c.orders.length, sum(c.orders, net)]) });
   };
   view.customers = () => {
     page.sub = 'People who ordered or signed in, in this browser.';
-    return '<form data-form="filter" class="adm-toolbar">' + search('Search by name, phone or email', customerQuery, 'name="q" data-live="customer-q"') + '</form><div class="card flush" id="rows">' + customerRows() + '</div>';
+    return '<form data-form="filter" class="adm-toolbar">' + search('Search by name, phone or email', q(), 'name="q" data-live="customer-q"') + '</form><div class="card flush" id="rows">' + customerRows() + '</div>';
   };
 
   view.coupons = () => {
     page.sub = 'Codes that shoppers can enter in the cart.';
-    return '<div class="adm-cols"><div class="card flush">' + (shop.data.coupons.length ? table(['Code', 'Discount', 'Minimum order', 'State', 'Actions'], shop.data.coupons.map(c => [
+    const codes = shop.data.coupons;
+    return '<div class="adm-cols"><div class="stack" data-noun="coupons">' + (codes.length ? toolbar('Search coupons', null, codes.length, 'coupons') : '') + '<div class="card flush">' + (codes.length ? table(['Code', 'Discount', 'Minimum order', 'State', 'Actions'], codes.map(c => [
       '<strong class="adm-code">' + esc(c.code) + '</strong>' + (c.sample ? ' ' + badge('Sample', 'plain') : ''), c.type === 'percent' ? c.value + '%' : money(c.value), money(c.min || 0),
-      c.active ? badge('Active', 'dot ok') : badge('Off', 'dot warn'), '<div class="adm-acts">' + button('coupon-toggle', c.code, (c.active ? 'Turn off' : 'Turn on') + '<span class="sr-only"> ' + esc(c.code) + '</span>') + button('coupon-delete', c.code, 'Delete<span class="sr-only"> ' + esc(c.code) + '</span>', 'ghost danger') + '</div>']), [1, 2])
-      : SP.empty('tag', 'No coupons', 'Add one with the form.')) + '</div>' +
+      c.active ? badge('Active', 'dot ok') : badge('Off', 'dot warn'), '<div class="adm-acts">' + button('coupon-toggle', c.code, (c.active ? 'Turn off' : 'Turn on') + '<span class="sr-only"> ' + esc(c.code) + '</span>') + button('coupon-delete', c.code, 'Delete<span class="sr-only"> ' + esc(c.code) + '</span>', 'ghost danger') + '</div>']), [1, 2], null,
+        { key: '', values: codes.map(c => [c.code, c.value, c.min || 0, null]), ids: codes.map(c => c.code), names: codes.map(c => c.code), bulk: [['bulk-enable', 'Turn on'], ['bulk-disable', 'Turn off']] }) + none('No coupons match', 'Try another code.')
+      : SP.empty('tag', 'No coupons', 'Add one with the form.')) + '</div></div>' +
       '<form data-form="coupon" class="card stack" novalidate><h2>New coupon</h2><div class="fields">' + input('code', 'Code', '', 'maxlength="20" autocapitalize="characters"') +
       '<label>Type<select name="type"><option value="percent">Percent off</option><option value="flat">Rupees off</option></select></label>' + input('value', 'Value', '', 'type="number" min="0.01" step="0.01"') + input('min', 'Minimum order (₹)', 0, 'type="number" min="0" step="1"') + '</div><div class="row"><button class="btn">Add coupon</button></div></form></div>';
   };
@@ -432,13 +551,14 @@
   };
 
   view.reviews = () => {
-    const list = shop.data.reviews.filter(r => r.status === reviewTab);
+    const tab = reviewTab(), list = shop.data.reviews.filter(r => r.status === tab);
     page.sub = 'A review shows in the shop only after it is approved.';
     return '<div class="adm-seg" role="group" aria-label="Show reviews">' + [['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([k, label]) =>
-      '<button type="button" aria-pressed="' + (k === reviewTab) + '" data-act="review-tab" data-id="' + k + '">' + label + ' <span class="adm-pill">' + shop.data.reviews.filter(r => r.status === k).length + '</span></button>').join('') + '</div>' +
-      (list.length ? list.map(r => { const n = Math.max(0, Math.min(5, Math.round(Number(r.rating)) || 0)); return '<article class="card stack"><div class="adm-card-head"><div><strong>' + esc((find(r.productId) || {}).name || r.productId) + '</strong><div class="small muted">' + esc(r.name || 'No name') + ' · ' + esc(r.date) + '</div></div>' +
+      '<button type="button" aria-pressed="' + (k === tab) + '" data-act="review-tab" data-id="' + k + '">' + label + ' <span class="adm-pill">' + shop.data.reviews.filter(r => r.status === k).length + '</span></button>').join('') + '</div>' +
+      (list.length ? '<div class="adm-box stack" data-list=""><label class="check"><input type="checkbox" data-all>Select page</label>' + bulkBar(tab === 'pending' ? [['bulk-approve', 'Approve'], ['bulk-reject', 'Reject']] : tab === 'approved' ? [['bulk-reject', 'Reject']] : [['bulk-approve', 'Approve']]) +
+      list.map(r => { const n = Math.max(0, Math.min(5, Math.round(Number(r.rating)) || 0)); return '<article class="card stack"><div class="adm-card-head"><div class="adm-picked">' + pickBox(r.id, 'review by ' + (r.name || 'no name')) + '<div><strong>' + esc((find(r.productId) || {}).name || r.productId) + '</strong><div class="small muted">' + esc(r.name || 'No name') + ' · ' + esc(r.date) + '</div></div></div>' +
         '<span class="adm-stars"><span aria-hidden="true">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></span> ' + Number(r.rating) + ' out of 5</span></div><p>' + esc(r.text) + '</p><div class="row">' +
-        (r.status === 'approved' ? '' : button('approve', r.id, icon('check') + 'Approve', 'primary')) + (r.status === 'rejected' ? '' : button('reject', r.id, 'Reject')) + '</div></article>'; }).join('')
+        (r.status === 'approved' ? '' : button('approve', r.id, icon('check') + 'Approve', 'primary')) + (r.status === 'rejected' ? '' : button('reject', r.id, 'Reject')) + '</div></article>'; }).join('') + pager + '</div>'
         : SP.empty('star', 'Nothing here', 'Reviews that shoppers send from this browser appear here.'));
   };
 
@@ -455,7 +575,7 @@
       '<form data-form="seo-product" class="card stack"><h2>Product titles and descriptions</h2><label>Product<select name="product" data-live="seo-product">' + options(SP.allProducts.map(x => [x.id, x.name]), seoProduct) + '</select></label>' +
       input('seoTitle', 'Search title', p.seoTitle, 'maxlength="70"') + area('seoDesc', 'Search description', p.seoDesc, 'maxlength="160"') + '<div class="row"><button class="btn">Save product</button></div></form></div>' +
       '<div class="adm-two"><section class="card stack"><div class="adm-card-head"><h2>301 redirects</h2>' + preview + '</div><p class="small muted">A static site cannot send redirects. The list is stored for the real build.</p>' +
-      (d.redirects.length ? table(['From', 'To', 'Actions'], d.redirects.map((r, i) => [esc(r.from), esc(r.to), button('redirect-delete', i, 'Remove<span class="sr-only"> redirect from ' + esc(r.from) + '</span>', 'ghost danger')])) : '<p class="adm-clear">No redirects yet.</p>') +
+      (d.redirects.length ? table(['From', 'To', 'Actions'], d.redirects.map(r => [esc(r.from), esc(r.to), button('redirect-delete', r.from, 'Remove<span class="sr-only"> redirect from ' + esc(r.from) + '</span>', 'ghost danger')]), null, null, { key: 'redirect' }) : '<p class="adm-clear">No redirects yet.</p>') +
       '<form data-form="redirect" class="fields" novalidate>' + input('from', 'Old address, such as /old-page', '') + input('to', 'New address', '') + '<div class="row wide"><button class="btn secondary">Add redirect</button></div></form></section>' +
       '<form data-form="tech" class="card stack" novalidate><div class="adm-card-head"><h2>Robots file and analytics</h2>' + preview + '</div><p class="small muted">Stored only. This prototype keeps its own robots.txt, which blocks search engines, and sends nothing to any analytics service.</p>' +
       area('robots', 'robots.txt', d.robots, 'class="code" spellcheck="false"') + input('analytics', 'Analytics ID', d.analytics, 'maxlength="40" autocomplete="off"') + '<div class="row"><button class="btn secondary">Save</button></div></form></div>';
@@ -470,10 +590,13 @@
   function render(moved) {
     const root = $('#admin');
     store.refresh(); shop.refresh();
-    let [screen, id] = location.hash.slice(1).split('/');
-    screen = screen || 'dashboard';
+    const at = address();
+    if (at.path !== here) picked.clear();
+    here = at.path; query = at.params;
+    let [screen, id] = here.split('/');
     try { id = id && decodeURIComponent(id); } catch (e) { id = ''; }
     const parent = screen === 'product' ? 'products' : screen === 'order' ? 'orders' : screen;
+    applyLooks();
     if (!role()) {
       document.title = 'Staff sign-in · Stedman admin';
       root.innerHTML = '<div class="adm-signin"><div class="adm-signin-card"><div class="adm-signin-brand on-navy"><div class="adm-brand">' + brand + '</div><p>Products, stock, orders, customers, coupons, reviews and search settings for the online shop.</p>' + badge('Prototype', 'warn') + '</div>' +
@@ -491,47 +614,213 @@
     document.title = title + ' · Stedman admin';
     const orders = retailOrders();
     const waiting = { orders: orders.filter(o => OPEN.includes(o.status)).length, reviews: shop.data.reviews.filter(r => r.status === 'pending').length, stock: SP.allProducts.filter(p => p.stock < LOW_STOCK).length };
-    const item = k => '<li><a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + ' title="' + SCREENS[k] + '">' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
+    const item = k => '<li><a href="' + esc(hrefTo(k)) + '"' + (k === parent ? ' aria-current="page"' : '') + ' title="' + SCREENS[k] + '">' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
     const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<p>' + name + '</p><ul>' + keys.filter(can).map(item).join('') + '</ul>' : '')).join('') + '</nav>';
     const who = '<div class="adm-who">' + icon(ROLE_ICON[role()]) + '<span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></div>';
     const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
+    if (known && !id) lastQuery[screen] = query.toString();
+    const looks = '<button type="button" class="icon-btn" data-act="theme" aria-pressed="' + isDark() + '" aria-label="Dark mode" title="Dark mode">' + icon('moon') + '</button>' +
+      '<button type="button" class="icon-btn" data-act="density" aria-pressed="' + isCompact() + '" aria-label="Compact rows" title="Compact rows">' + icon('rows') + '</button>';
     const tabs = ['dashboard', 'orders', 'products', 'stock', 'reviews', 'coupons', 'customers', 'reports'].filter(can).slice(0, 3);
     root.innerHTML = '<div class="adm' + (railed() ? ' rail' : '') + '">' +
       '<aside class="adm-side on-navy no-print"><a class="adm-brand" href="#dashboard">' + brand + '</a>' + nav('Admin') + who + '</aside>' +
       '<div class="adm-main"><div class="adm-top no-print"><a class="adm-brand" href="#dashboard" aria-label="Stedman staff admin, dashboard"><img src="assets/img/stedman-s.png" alt="" width="46" height="32"></a>' +
       '<button type="button" class="icon-btn adm-rail-btn" data-act="rail" aria-expanded="' + !railed() + '" aria-label="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar" title="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar">' + PANEL + '</button>' +
       '<nav class="adm-crumb" aria-label="Breadcrumb"><ol><li>' + group + '</li>' + (page.title && known ? '<li><a href="#' + parent + '">' + SCREENS[parent] + '</a></li>' : '') + '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
-      badge('Prototype', 'warn') + '<a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><span class="adm-wide">' + button('signout', '', icon('logout') + 'Sign out') + '</span></div>' +
-      '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="#' + page.back[0] + '">' + icon('back') + page.back[1] + '</a>' : '') +
+      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><span class="adm-wide">' + button('signout', '', icon('logout') + 'Sign out') + '</span></div>' +
+      '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="' + esc(hrefTo(page.back[0])) + '">' + icon('back') + page.back[1] + '</a>' : '') +
       '<div class="adm-head"><div><h1 tabindex="-1">' + esc(title) + '</h1>' + (page.sub ? '<p class="adm-sub muted">' + page.sub + '</p>' : '') + '</div>' + (page.actions ? '<div class="row no-print">' + page.actions + '</div>' : '') + '</div>' + body + '</div></div>' +
       '<nav class="bottom-nav adm-tabs no-print" aria-label="Quick links">' + tabs.map(k => '<a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + SCREENS[k] + '</a>').join('') +
       '<button type="button" data-act="menu" aria-haspopup="dialog">' + icon('menu') + 'Menu</button></nav>' +
       '<dialog class="drawer" id="adm-menu" aria-label="Admin menu"><div class="head"><h2>Menu</h2><button type="button" class="icon-btn" data-act="menu-close" aria-label="Close menu">' + icon('close') + '</button></div>' +
-      '<div class="body">' + nav('All screens') + '</div><div class="tail stack">' + who + '<div class="row"><a class="btn secondary" href="index.html">' + icon('external') + 'View shop</a>' + button('signout', '', icon('logout') + 'Sign out') + '</div></div></dialog></div>';
+      '<div class="body">' + nav('All screens') + '</div><div class="tail stack">' + who + '<div class="row adm-looks">' + looks + '</div><div class="row"><a class="btn secondary" href="index.html">' + icon('external') + 'View shop</a>' + button('signout', '', icon('logout') + 'Sign out') + '</div></div></dialog></div>';
+    arrangeAll();
     if (moved) { window.scrollTo(0, 0); $('h1', root).focus({ preventScroll: true }); }
   }
-  // Redraw after a change, keeping the place on the page.
-  const done = message => { const y = window.scrollY; render(); window.scrollTo(0, y); const h = $('#admin h1'); if (h) h.focus({ preventScroll: true }); if (message) SP.toast(message); };
+  // Theme and density sit on the page root, outside what is redrawn.
+  function applyLooks() {
+    document.documentElement.classList.toggle('adm-dark', isDark());
+    document.body.classList.toggle('adm-compact', isCompact());
+    $$('[data-act=theme]').forEach(b => b.setAttribute('aria-pressed', String(isDark())));
+    $$('[data-act=density]').forEach(b => b.setAttribute('aria-pressed', String(isCompact())));
+  }
+
+  /* ---------- Unsaved changes ---------- */
+  // Forms that only look something up have nothing to lose.
+  const LOOKUPS = ['report', 'filter', 'signin', 'pin'];
+  const fields = () => $$('#admin form[data-form] [name]').filter(el => !LOOKUPS.includes(el.closest('form').dataset.form) && !el.dataset.live && el.type !== 'file');
+  const changedField = el => (el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked
+    : el.tagName === 'SELECT' ? el.selectedIndex !== Math.max(0, Array.from(el.options).findIndex(o => o.defaultSelected))
+      : el.value !== el.defaultValue);
+  const dirty = () => fields().some(changedField);
+  const DISCARD = { title: 'Discard unsaved changes?', text: 'What you typed on this screen has not been saved.', yes: 'Discard changes', no: 'Keep editing' };
+  const fieldKey = el => [el.closest('form').dataset.form, el.closest('form').dataset.id, el.name].join('|');
+
+  // Redraw after a change, keeping the place on the page and anything typed in other forms (skip names the form just used).
+  const done = (message, skip) => {
+    const y = window.scrollY;
+    const drafts = new Map(fields().filter(el => el.closest('form').dataset.form !== skip && changedField(el)).map(el => [fieldKey(el), el.type === 'checkbox' ? el.checked : el.value]));
+    render();
+    fields().forEach(el => { const k = fieldKey(el); if (drafts.has(k)) el[el.type === 'checkbox' ? 'checked' : 'value'] = drafts.get(k); });
+    window.scrollTo(0, y);
+    const h = $('#admin h1'); if (h) h.focus({ preventScroll: true });
+    if (message) SP.toast(message);
+  };
+
+  // Shows the address in the list already on screen; reports and review tabs are drawn again.
+  function applyQuery(next) {
+    const moved = k => (query.get(k) || '') !== (next.get(k) || '');
+    const narrowed = ['q', 'f', 'from', 'to', 'samples'].some(moved), redraw = ['f', 'from', 'to', 'samples'].some(moved);
+    query = next;
+    if (narrowed) picked.clear();
+    if (!role()) return;
+    const screen = here.split('/')[0];
+    if (lastQuery[screen] != null) lastQuery[screen] = query.toString();
+    if ((screen === 'reports' && redraw) || (screen === 'reviews' && redraw)) return done();
+    const text = $('#admin input[data-filter], #admin input[data-live]');
+    if (text && text.value !== q()) text.value = q();
+    const pick = $('#admin select[data-filter], #admin select[data-live="order-status"]');
+    if (pick) { pick.value = query.get('f') || ''; if (pick.selectedIndex < 0) pick.selectedIndex = 0; }
+    const rows = $('#rows');
+    if (rows && narrowed) rows.innerHTML = screen === 'orders' ? orderRows() : customerRows();
+    $$('#admin a[href^="#' + screen + '"]').forEach(a => { if (a.closest('.adm-nav, .adm-tabs')) a.setAttribute('href', hrefTo(screen)); });
+    arrangeAll();
+  }
+  // at numbers the history entries, so a refused Back or link can be stepped back over.
+  let at = 0, undoing = 0, forced = false;
+  function setQuery(changes, push) {
+    const next = new URLSearchParams(query);
+    Object.entries(changes).forEach(([k, v]) => { if (v) next.set(k, v); else next.delete(k); });
+    const hash = '#' + here + (next.toString() ? '?' + next : '');
+    if (hash === location.hash) return;
+    if (push) history.pushState({ n: ++at }, '', hash); else history.replaceState({ n: at }, '', hash);
+    applyQuery(next);
+  }
+  function onAddress() {
+    if (location.hash === '#main') return;
+    let n = history.state && history.state.n;
+    if (n == null) { n = at + 1; history.replaceState({ n }, ''); }
+    if (undoing) {
+      const step = undoing; undoing = 0;
+      return ask(DISCARD, () => { forced = true; history.go(step); });
+    }
+    const next = address();
+    if (next.path !== here && !forced && role() && dirty()) { undoing = n - at; return history.go(-undoing); }
+    forced = false; at = n;
+    if (next.path !== here) return render(true);
+    if (next.params.toString() !== query.toString()) applyQuery(next.params);
+  }
+
+  /* ---------- Undo ---------- */
+  // For changes that can be put back exactly. run puts them back and returns what to say.
+  let undo = null, undoTimer;
+  const hideUndo = () => { clearTimeout(undoTimer); undo = null; const bar = $('#adm-undo'); bar.classList.remove('on'); $('span', bar).textContent = ''; };
+  const waitUndo = () => { clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 10000); };
+  function offerUndo(message, screen, run, byKeyboard) {
+    done();
+    const bar = $('#adm-undo');
+    undo = { screen, run };
+    $('#toast').textContent = '';
+    $('span', bar).textContent = message;
+    bar.classList.add('on');
+    waitUndo();
+    if (byKeyboard) $('[data-undo]', bar).focus({ preventScroll: true });
+  }
+  // Each change records only what it altered, so work saved meanwhile (here or in another tab) stays.
+  function setHidden(ids, hidden, byKeyboard) {
+    const before = ids.filter(id => find(id) && find(id).hidden !== hidden).map(id => { const e = shop.data.edits[id]; return { id, had: !!e && 'hidden' in e, was: e && e.hidden }; });
+    if (!before.length) return done('Nothing to change');
+    before.forEach(b => shop.editProduct(b.id, { hidden }));
+    offerUndo(count(before.length, 'product') + (hidden ? ' hidden from the shop' : ' shown in the shop'), 'products', () => {
+      shop.update(d => before.forEach(b => {
+        const e = d.edits[b.id];
+        if (!e || e.hidden !== hidden) return;
+        if (b.had) e.hidden = b.was; else { delete e.hidden; if (!Object.keys(e).length) delete d.edits[b.id]; }
+      }));
+      return 'Undone';
+    }, byKeyboard);
+  }
+  // Sets one field on the listed rows of a saved collection (reviews by id, coupons by code).
+  function setField(screen, list, key, ids, field, value, said, byKeyboard) {
+    const before = shop.data[list].filter(x => ids.includes(x[key]) && x[field] !== value).map(x => ({ id: x[key], was: x[field] }));
+    if (!before.length) return done('Nothing to change');
+    const write = pick => shop.update(d => before.forEach(b => { const x = d[list].find(y => y[key] === b.id); if (x) pick(x, b); }));
+    write(x => { x[field] = value; });
+    offerUndo(said(before), screen, () => { write((x, b) => { if (x[field] === value) x[field] = b.was; }); return 'Undone'; }, byKeyboard);
+  }
+  const setReviews = (ids, status, e) => setField('reviews', 'reviews', 'id', ids, 'status', status, b => (b.length === 1 ? 'Review ' : b.length + ' reviews ') + status, e && e.detail === 0);
+  const setCoupons = (codes, active, e) => setField('coupons', 'coupons', 'code', codes, 'active', active, b => (b.length === 1 ? 'Coupon ' + b[0].id : b.length + ' coupons') + ' turned ' + (active ? 'on' : 'off'), e && e.detail === 0);
+  function remove(screen, list, key, id, said, byKeyboard) {
+    const index = shop.data[list].findIndex(x => x[key] === id);
+    if (index < 0) return done();
+    const row = shop.data[list][index];
+    shop.update(d => { d[list] = d[list].filter(x => x[key] !== id); });
+    picked.delete(id);
+    offerUndo(said, screen, () => shop.update(d => {
+      if (d[list].some(x => x[key] === id)) return 'Not restored: ' + id + ' has been added again';
+      d[list].splice(index, 0, row);
+      return 'Restored';
+    }), byKeyboard);
+  }
+  function advance() {
+    const flow = SP.statuses.filter(s => s !== 'Cancelled' && s !== 'Refunded');
+    const nextOf = o => (flow.indexOf(o.status) < 0 ? null : flow[flow.indexOf(o.status) + 1] || null);
+    const chosen = retailOrders().filter(o => picked.has(o.id)), ready = chosen.filter(nextOf).map(o => ({ id: o.id, from: o.status, to: nextOf(o) }));
+    const skipped = chosen.length - ready.length;
+    if (!ready.length) return SP.toast('None of the selected orders can move forward.');
+    ask({ title: 'Advance ' + count(ready.length, 'order') + ' to the next status?', text: ready.map(r => r.id + ': ' + r.from + ' to ' + r.to).slice(0, 6).join('; ') + (ready.length > 6 ? '; and ' + (ready.length - 6) + ' more' : '') + '.' + (skipped ? ' ' + count(skipped, 'delivered, cancelled or refunded order') + ' will be skipped.' : '') + ' Each change is added to the order history.', yes: 'Advance', no: 'Go back', safe: true }, () => {
+      let n = 0;
+      ready.forEach(r => { const o = retailOrders().find(x => x.id === r.id); if (o && o.status === r.from && store.updateOrder(r.id, { status: r.to })) n++; });
+      picked.clear();
+      done(count(n, 'order') + ' advanced' + (skipped ? ', ' + skipped + ' skipped' : ''));
+    });
+  }
+
+  /* ---------- Search everything ---------- */
+  // Only what the signed-in role can open is searched.
+  function findAll(text) {
+    const words = text.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    if (!words.length || !role()) return [];
+    const hits = (list, hay) => list.filter(x => { const h = hay(x).toLowerCase(); return words.every(w => h.includes(w)); }).slice(0, 5);
+    const out = [];
+    const add = (screen, list, hay, row) => { if (can(screen)) hits(list(), hay).forEach(x => out.push(row(x))); };
+    Object.keys(SCREENS).forEach(k => add(k, () => [k], () => SCREENS[k], () => ({ kind: 'Screen', title: SCREENS[k], sub: '', href: '#' + k })));
+    add('products', () => SP.allProducts, p => [p.name, p.id, p.form, (p.ingredients || []).join(' ')].join(' '), p => ({ kind: 'Product', title: p.name, sub: p.hidden ? 'Hidden' : p.form || '', href: '#product/' + p.id }));
+    add('orders', retailOrders, o => o.id + ' ' + buyerName(o), o => ({ kind: 'Order', title: o.id, sub: buyerName(o) + ' · ' + o.status, href: '#order/' + encodeURIComponent(o.id) }));
+    add('customers', customers, c => c.name + ' ' + c.contact, c => ({ kind: 'Customer', title: c.name || c.contact || 'Not given', sub: c.contact, href: '#customers?' + new URLSearchParams({ q: c.contact || c.name }) }));
+    add('coupons', () => shop.data.coupons, c => c.code, c => ({ kind: 'Coupon', title: c.code, sub: c.active ? 'Active' : 'Off', href: '#coupons?' + new URLSearchParams({ q: c.code }) }));
+    return out;
+  }
+  let chosenHit = 0;
+  function drawFind() {
+    const box = $('#adm-find'), input = $('input', box), list = $('[role=listbox]', box), hits = findAll(input.value);
+    chosenHit = Math.max(0, Math.min(chosenHit, hits.length - 1));
+    list.innerHTML = hits.map((h, i) => '<a role="option" tabindex="-1" id="adm-hit-' + i + '" aria-selected="' + (i === chosenHit) + '" href="' + esc(h.href) + '"><span class="badge plain">' + h.kind + '</span><span><strong>' + esc(h.title) + '</strong>' + (h.sub ? '<span class="small muted">' + esc(h.sub) + '</span>' : '') + '</span></a>').join('');
+    $('[data-found]', box).textContent = !input.value.trim() ? 'Type a screen, product, order, customer or coupon.' : hits.length ? count(hits.length, 'result') : 'Nothing matches.';
+    input.setAttribute('aria-expanded', String(!!hits.length));
+    if (hits.length) { input.setAttribute('aria-activedescendant', 'adm-hit-' + chosenHit); $('#adm-hit-' + chosenHit).scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
+  }
+  function openFind() {
+    const box = $('#adm-find');
+    if (!role() || box.open || $('dialog[open]')) return;
+    store.refresh(); shop.refresh();
+    $('input', box).value = ''; chosenHit = 0; drawFind();
+    box.showModal(); $('input', box).focus();
+  }
 
   // Asks before something that cannot be undone. A script that has replaced window.confirm (the browser tests do) is asked through it instead.
   function ask(q, yes) {
     const go = () => { store.refresh(); shop.refresh(); yes(); };
     const box = $('#adm-confirm');
+    if (box && box.open) return;
     if (!box || !box.showModal || !/\[native code\]/.test(Function.prototype.toString.call(window.confirm))) { if (window.confirm(q.title + ' ' + q.text)) go(); return; }
     $('h2', box).textContent = q.title; $('p', box).textContent = q.text;
     $('[value=no]', box).textContent = q.no; $('[value=yes]', box).textContent = q.yes;
+    $('[value=yes]', box).className = 'btn' + (q.safe ? '' : ' danger');
     box.returnValue = '';
     box.onclose = () => { if (box.returnValue === 'yes') go(); };
     box.showModal();
   }
-  function filterRows(el) {
-    const box = el.closest('[data-noun]'), q = $('input[data-filter]', box).value.trim().toLowerCase(), tag = $('select[data-filter]', box).value, rows = $$('tbody tr', box);
-    const shown = rows.filter(r => { const hit = $('td', r).textContent.toLowerCase().includes(q) && (!tag || r.dataset.tag === tag); r.hidden = !hit; return hit; }).length;
-    $('[data-count]', box).textContent = shown + ' of ' + rows.length + ' ' + box.dataset.noun;
-    $('[data-none]', box).hidden = shown > 0;
-    $('.table-wrap', box).hidden = !shown;
-  }
-
   // The sidebar can shrink to icons; the choice is remembered. Nothing is redrawn, so typed fields stay.
   const actions = {
     rail: () => {
@@ -542,32 +831,60 @@
       b.title = (on ? 'Expand' : 'Collapse') + ' sidebar';
       b.setAttribute('aria-label', b.title);
     },
-    signout: () => { setRole(null); history.replaceState(null, '', location.pathname); render(); },
+    signout: () => {
+      const leave = () => {
+        hideUndo(); picked.clear(); Object.keys(lastQuery).forEach(k => delete lastQuery[k]);
+        setRole(null); history.replaceState({ n: at }, '', location.pathname); render();
+      };
+      const menu = $('#adm-menu');
+      if (menu) menu.close();
+      if (dirty()) ask(Object.assign({}, DISCARD, { title: 'Sign out and discard unsaved changes?', yes: 'Sign out' }), leave); else leave();
+    },
+    theme: () => { keep(THEME, isDark() ? 'light' : 'dark'); applyLooks(); },
+    density: () => { keep(DENSITY, isCompact() ? '' : 'compact'); applyLooks(); },
+    find: () => openFind(),
+    sort: (key, el) => {
+      const box = el.closest('[data-list]'), same = param(box, 'sort') === key, desc = param(box, 'dir') === 'desc';
+      setQuery({ [paramName(box, 'sort')]: same && desc ? null : key, [paramName(box, 'dir')]: same && !desc ? 'desc' : null, [paramName(box, 'page')]: null }, true);
+    },
+    page: (step, el) => {
+      const box = el.closest('[data-list]'), to = Number(el.closest('.adm-pager').dataset.page) + Number(step);
+      setQuery({ [paramName(box, 'page')]: to > 1 ? String(to) : null }, true);
+    },
+    'pick-all': (id, el) => { const box = el.closest('[data-list]'); itemsOf(box).filter(r => !r.hidden).forEach(r => picked.add($('[data-pick]', r).value)); syncPicks(box); },
+    'pick-none': (id, el) => { const box = el.closest('[data-list]'); picked.clear(); syncPicks(box); const all = $$('[data-all]', box).find(c => c.offsetParent); if (all) all.focus(); },
+    'bulk-hide': (id, el, e) => { const ids = Array.from(picked); picked.clear(); setHidden(ids, true, e.detail === 0); },
+    'bulk-show': (id, el, e) => { const ids = Array.from(picked); picked.clear(); setHidden(ids, false, e.detail === 0); },
+    'bulk-advance': () => advance(),
+    'bulk-approve': (id, el, e) => { const ids = Array.from(picked); picked.clear(); setReviews(ids, 'approved', e); },
+    'bulk-reject': (id, el, e) => { const ids = Array.from(picked); picked.clear(); setReviews(ids, 'rejected', e); },
+    'bulk-enable': (id, el, e) => { const ids = Array.from(picked); picked.clear(); setCoupons(ids, true, e); },
+    'bulk-disable': (id, el, e) => { const ids = Array.from(picked); picked.clear(); setCoupons(ids, false, e); },
     seed: () => { const before = store.allOrders().length; store.seedSamples(); done(store.allOrders().length > before ? 'Sample orders loaded' : 'Sample orders are already loaded'); },
     print: () => window.print(),
     'print-invoice': () => printOnly('print-invoice'),
     'print-label': () => printOnly('print-label'),
     'report-csv': () => download('sales-report.csv', toCsv([['order', 'date', 'status', 'total', 'refunded', 'net', 'sample']].concat(reportData().orders.map(o => [o.id, o.date, o.status, o.total, o.refund ? o.refund.amount : 0, net(o), o.sample ? 'yes' : 'no'])))),
     export: () => download('products.csv', exportProducts()),
-    'clear-import': () => { importText = ''; done(); },
+    'clear-import': () => { importText = ''; done('', 'import'); },
     'apply-import': () => {
       const plan = planImport(importText);
-      if (plan.error) return done();
+      if (plan.error) return done('', 'import');
       let n = 0;
       plan.changes.forEach(c => { if (c.add ? shop.addProduct(c.add) : shop.editProduct(c.id, c.patch)) n++; });
       importText = '';
-      done(n + ' product' + (n === 1 ? '' : 's') + ' saved');
+      done(n + ' product' + (n === 1 ? '' : 's') + ' saved', 'import');
     },
     cancel: id => ask({ title: 'Cancel order ' + id + '?', text: 'Stock for a real order goes back on the shelf.', yes: 'Cancel order', no: 'Keep order' }, () => { store.updateOrder(id, { status: 'Cancelled' }); done('Order cancelled'); }),
     menu: () => $('#adm-menu').showModal(),
     'menu-close': () => $('#adm-menu').close(),
-    'clear-filters': () => { orderFilter = { status: '', q: '' }; customerQuery = ''; done(); },
-    'coupon-toggle': code => { shop.update(d => { const c = d.coupons.find(x => x.code === code); if (c) c.active = !c.active; }); done('Coupon updated'); },
-    'coupon-delete': code => ask({ title: 'Delete coupon ' + code + '?', text: 'Shoppers will no longer be able to use this code.', yes: 'Delete coupon', no: 'Keep coupon' }, () => { shop.update(d => { d.coupons = d.coupons.filter(x => x.code !== code); }); done('Coupon deleted'); }),
-    'review-tab': tab => { reviewTab = tab; done(); $('[data-act="review-tab"][data-id="' + tab + '"]').focus({ preventScroll: true }); },
-    approve: id => { shop.moderate(id, 'approved'); done('Review approved'); },
-    reject: id => { shop.moderate(id, 'rejected'); done('Review rejected'); },
-    'redirect-delete': i => { shop.update(d => { d.redirects.splice(Number(i), 1); }); done('Redirect removed'); }
+    'clear-filters': () => setQuery({ q: null, f: null, page: null }, true),
+    'coupon-toggle': (code, el, e) => { const c = shop.data.coupons.find(x => x.code === code); if (c) setCoupons([code], !c.active, e); },
+    'coupon-delete': (code, el, e) => remove('coupons', 'coupons', 'code', code, 'Coupon ' + code + ' deleted', e.detail === 0),
+    'review-tab': tab => { setQuery({ f: tab === 'pending' ? null : tab, page: null }, true); $('[data-act="review-tab"][data-id="' + tab + '"]').focus({ preventScroll: true }); },
+    approve: (id, el, e) => setReviews([id], 'approved', e),
+    reject: (id, el, e) => setReviews([id], 'rejected', e),
+    'redirect-delete': (from, el, e) => remove('seo', 'redirects', 'from', from, 'Redirect removed', e.detail === 0)
   };
   function printOnly(cls) {
     document.body.classList.add(cls);
@@ -575,11 +892,21 @@
     window.print();
   }
 
+  // A row in error may be on another page or filtered away; bring it into view.
+  function reveal(field) {
+    const row = field && field.closest('tr'), box = row && row.closest('[data-list]');
+    if (!box) return;
+    if (row.hidden) setQuery({ q: null, f: null, page: null }, false);
+    const i = itemsOf(box).filter(r => !r.hidden).indexOf(row);
+    setQuery({ [paramName(box, 'page')]: i >= PAGE_SIZE ? String(Math.floor(i / PAGE_SIZE) + 1) : null }, false);
+    field.focus();
+  }
+
   const num = v => (String(v).trim() === '' ? NaN : Number(v));
   const whole = v => Number.isInteger(num(v)) && num(v) >= 0;
   const forms = {
     signin: (form, v) => { setRole(v.role); render(true); },
-    report: (form, v) => { report = { from: v.from, to: v.to, samples: !!v.samples }; done(); },
+    report: (form, v) => setQuery({ from: v.from, to: v.to, samples: v.samples ? null : '0', 'day.page': null, 'sold.page': null }, true),
     filter: () => {},
     product: (form, v, id) => {
       if (!can('products')) return;
@@ -598,8 +925,8 @@
         if (!SP.errors(form, errors)) return;
         const ingredients = text('ingredients').split(';').map(x => x.trim()).filter(Boolean);
         if (!shop.addProduct(Object.assign(patch, { id: slug, form: text('form'), ingredients: ingredients.length ? ingredients : null, stock: num(v.stock), packs: [{ id: 'unit', label: text('pack'), mrp: num(v.mrp), ptr: null, moq: 1 }] }))) return SP.toast('The product could not be added.');
-        history.replaceState(null, '', '#product/' + slug);
-        return done('Product added');
+        history.replaceState({ n: at }, '', '#product/' + slug);
+        return done('Product added', 'product');
       }
       if (!p) return done();
       patch.mrp = {};
@@ -609,17 +936,17 @@
         patch.mrp[k.id] = value;
       });
       if (!SP.errors(form, errors)) return;
-      shop.editProduct(id, patch); done('Product saved');
+      shop.editProduct(id, patch); done('Product saved', 'product');
     },
     stock: (form, v) => {
       const changed = $$('input[type=number]', form).filter(i => i.value !== i.defaultValue);
       const bad = changed.filter(i => !whole(i.value));
-      if (!SP.errors(form, Object.fromEntries(bad.map(i => [i.name, 'Whole number, 0 or more.'])))) return;
+      if (!SP.errors(form, Object.fromEntries(bad.map(i => [i.name, 'Whole number, 0 or more.'])))) return reveal($('[aria-invalid]', form));
       changed.forEach(i => shop.editProduct(i.name, { stock: num(i.value) }));
-      done(changed.length ? 'Stock saved' : 'Nothing was changed');
+      done(changed.length ? 'Stock saved' : 'Nothing was changed', 'stock');
     },
-    import: (form, v) => { importText = v.csv.trim(); done(importText ? '' : 'Choose a file or paste CSV text first'); },
-    status: (form, v, id) => { store.updateOrder(id, { status: v.status }); done('Status updated'); },
+    import: (form, v) => { importText = v.csv.trim(); done(importText ? '' : 'Choose a file or paste CSV text first', 'import'); },
+    status: (form, v, id) => { store.updateOrder(id, { status: v.status }); done('Status updated', 'status'); },
     refund: (form, v, id) => {
       const o = retailOrders().find(x => x.id === id), amount = num(v.amount), errors = {};
       if (!o || o.refund) return done();
@@ -629,7 +956,7 @@
       const reason = v.reason.trim();
       ask({ title: 'Record a refund of ' + money(amount) + ' for ' + id + '?', text: 'The order is marked Refunded. No money moves in this prototype.', yes: 'Record refund', no: 'Go back' }, () => {
         store.updateOrder(id, { status: 'Refunded', refund: { amount, reason, date: shop.today() } });
-        done('Refund recorded');
+        done('Refund recorded', 'refund');
       });
     },
     coupon: (form, v) => {
@@ -640,7 +967,7 @@
       if (!(min >= 0)) errors.min = 'Enter 0 or more.';
       if (!SP.errors(form, errors)) return;
       shop.update(d => { d.coupons.push({ code, type: v.type, value, min, active: true, sample: true }); });
-      done('Coupon added');
+      done('Coupon added', 'coupon');
     },
     delivery: (form, v) => {
       const fee = v.fee.trim() === '' ? null : num(v.fee), freeOver = num(v.freeOver), pins = v.pins.split(/[\s,]+/).filter(Boolean), errors = {};
@@ -649,7 +976,7 @@
       if (pins.some(x => !/^[1-9]\d{0,5}$/.test(x))) errors.pins = 'Each prefix is 1 to 6 digits and does not start with 0.';
       if (!SP.errors(form, errors)) return;
       shop.update(d => { d.shipping = { fee, freeOver, pinPrefixes: pins }; });
-      done('Delivery settings saved');
+      done('Delivery settings saved', 'delivery');
     },
     pin: (form, v) => {
       shop.refresh();
@@ -659,9 +986,9 @@
     'seo-page': (form, v) => {
       const title = v.title.trim(), description = v.description.trim();
       shop.update(d => { if (title || description) d.seo[v.page] = { title, description }; else delete d.seo[v.page]; });
-      done('Page saved');
+      done('Page saved', 'seo-page');
     },
-    'seo-product': (form, v) => { shop.editProduct(v.product, { seoTitle: v.seoTitle.trim(), seoDesc: v.seoDesc.trim() }); done('Product saved'); },
+    'seo-product': (form, v) => { shop.editProduct(v.product, { seoTitle: v.seoTitle.trim(), seoDesc: v.seoDesc.trim() }); done('Product saved', 'seo-product'); },
     redirect: (form, v) => {
       const from = v.from.trim(), to = v.to.trim(), errors = {};
       if (!/^\/\S*$/.test(from)) errors.from = 'Start with / and use no spaces.';
@@ -669,12 +996,12 @@
       if (!/^(\/|https:\/\/)\S*$/.test(to) || to === from) errors.to = 'Start with / or https://, and differ from the old address.';
       if (!SP.errors(form, errors)) return;
       shop.update(d => { d.redirects.push({ from, to }); });
-      done('Redirect stored');
+      done('Redirect stored', 'redirect');
     },
-    tech: (form, v) => { shop.update(d => { d.robots = v.robots; d.analytics = v.analytics.trim(); }); done('Saved (preview only)'); }
+    tech: (form, v) => { shop.update(d => { d.robots = v.robots; d.analytics = v.analytics.trim(); }); done('Saved (preview only)', 'tech'); }
   };
   // Which screen each form and button belongs to, so a role change cannot be bypassed by a stale page.
-  const OWNER = { product: 'products', stock: 'stock', import: 'import', 'apply-import': 'import', export: 'import', status: 'orders', refund: 'orders', cancel: 'orders', coupon: 'coupons', 'coupon-toggle': 'coupons', 'coupon-delete': 'coupons', delivery: 'delivery', approve: 'reviews', reject: 'reviews', 'seo-page': 'seo', 'seo-product': 'seo', redirect: 'seo', 'redirect-delete': 'seo', tech: 'seo', 'report-csv': 'reports' };
+  const OWNER = { 'bulk-hide': 'products', 'bulk-show': 'products', 'bulk-advance': 'orders', 'bulk-approve': 'reviews', 'bulk-reject': 'reviews', 'bulk-enable': 'coupons', 'bulk-disable': 'coupons', product: 'products', stock: 'stock', import: 'import', 'apply-import': 'import', export: 'import', status: 'orders', refund: 'orders', cancel: 'orders', coupon: 'coupons', 'coupon-toggle': 'coupons', 'coupon-delete': 'coupons', delivery: 'delivery', approve: 'reviews', reject: 'reviews', 'seo-page': 'seo', 'seo-product': 'seo', redirect: 'seo', 'redirect-delete': 'seo', tech: 'seo', 'report-csv': 'reports' };
   const allowed = name => !OWNER[name] || can(OWNER[name]);
 
   SP.pages.admin = () => {
@@ -685,7 +1012,7 @@
       const t = e.target.closest('[data-act]');
       if (!t || !allowed(t.dataset.act)) return;
       store.refresh(); shop.refresh();
-      actions[t.dataset.act](t.dataset.id);
+      actions[t.dataset.act](t.dataset.id, t, e);
     });
     root.addEventListener('submit', e => {
       e.preventDefault();
@@ -695,23 +1022,36 @@
       forms[name](form, SP.values(form), form.dataset.id);
     });
     root.addEventListener('input', e => {
-      const live = e.target.dataset.live;
-      if ('filter' in e.target.dataset) return filterRows(e.target);
-      if (live === 'order-q') orderFilter.q = e.target.value;
-      else if (live === 'customer-q') customerQuery = e.target.value;
-      else return;
-      $('#rows').innerHTML = live === 'order-q' ? orderRows() : customerRows();
+      const el = e.target;
+      if (el.tagName === 'INPUT' && (('filter' in el.dataset) || el.dataset.live === 'order-q' || el.dataset.live === 'customer-q')) setQuery({ q: el.value, page: null }, false);
     });
     root.addEventListener('change', e => {
       const el = e.target, live = el.dataset.live;
       if (el.id === 'csv-file' && el.files[0]) {
         const file = el.files[0];
         if (file.size > 1e6) return SP.toast('Choose a CSV file under 1 MB.');
-        file.text().then(text => { importText = text; done(); }, () => SP.toast('The file could not be read.'));
-      } else if (live === 'order-status') { orderFilter.status = el.value; $('#rows').innerHTML = orderRows(); }
-      else if (live === 'seo-page' || live === 'seo-product') {
-        if (live === 'seo-page') seoPage = el.value; else seoProduct = el.value;
-        done(); $('[data-live="' + live + '"]').focus({ preventScroll: true });
+        file.text().then(text => { importText = text; done('', 'import'); }, () => SP.toast('The file could not be read.'));
+      } else if (el.tagName === 'SELECT' && (('filter' in el.dataset) || live === 'order-status')) setQuery({ f: el.value, page: null }, true);
+      else if ('sortpick' in el.dataset) {
+        const box = el.closest('[data-list]'), [key, dir] = el.value.split(':');
+        setQuery({ [paramName(box, 'sort')]: key, [paramName(box, 'dir')]: dir === 'desc' ? 'desc' : null, [paramName(box, 'page')]: null }, true);
+      } else if ('pick' in el.dataset) {
+        if (el.checked) picked.add(el.value); else picked.delete(el.value);
+        syncPicks(el.closest('[data-list]'));
+      } else if ('all' in el.dataset) {
+        const box = el.closest('[data-list]');
+        shownItems(box).forEach(r => { const id = $('[data-pick]', r).value; if (el.checked) picked.add(id); else picked.delete(id); });
+        syncPicks(box);
+      } else if (live === 'seo-page' || live === 'seo-product') {
+        const form = el.closest('form'), was = live === 'seo-page' ? seoPage : seoProduct, to = el.value;
+        const show = () => {
+          if (live === 'seo-page') seoPage = to; else seoProduct = to;
+          done('', live); $('[data-live="' + live + '"]').focus({ preventScroll: true });
+        };
+        // The fields belong to the page or product being left.
+        if (!fields().some(f => f.closest('form') === form && changedField(f))) return show();
+        el.value = was;
+        ask(DISCARD, show);
       }
     });
     // The line under a chart names the bar under the pointer or finger.
@@ -719,7 +1059,42 @@
       const bar = e.target.closest('[data-tip]');
       $$('.adm-readout', root).forEach(line => { line.textContent = bar && line.parentNode.contains(bar) ? bar.dataset.tip : line.dataset.default; });
     });
-    window.addEventListener('hashchange', () => { if (location.hash !== '#main') render(true); });
+    window.addEventListener('hashchange', onAddress);
+    window.addEventListener('beforeunload', e => { if (role() && dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+    const bar = $('#adm-undo');
+    bar.addEventListener('click', e => {
+      if (e.target.closest('[data-undo]') && undo && can(undo.screen)) {
+        store.refresh(); shop.refresh();
+        const said = undo.run();
+        hideUndo(); done(said);
+      } else if (e.target.closest('[data-dismiss]')) hideUndo();
+    });
+    // The offer waits while it is being read or has the keyboard.
+    ['mouseenter', 'focusin'].forEach(t => bar.addEventListener(t, () => clearTimeout(undoTimer)));
+    ['mouseleave', 'focusout'].forEach(t => bar.addEventListener(t, () => { if (undo) waitUndo(); }));
+    bar.addEventListener('keydown', e => { if (e.key === 'Escape') hideUndo(); });
+
+    const finder = $('#adm-find'), words = $('input', finder);
+    words.addEventListener('input', () => { chosenHit = 0; drawFind(); });
+    words.addEventListener('keydown', e => {
+      const hits = $$('[role=option]', finder);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { chosenHit = (chosenHit + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; drawFind(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); if (hits[chosenHit]) hits[chosenHit].click(); }
+      else if (e.key === 'Escape') { e.preventDefault(); finder.close(); }
+    });
+    finder.addEventListener('click', e => { if (e.target === finder || e.target.closest('a, [data-close-find]')) finder.close(); });
+    document.addEventListener('keydown', e => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
+        if (!role()) return;
+        e.preventDefault(); openFind();
+      }
+    });
+    osDark.addEventListener('change', applyLooks); // only matters while no choice has been made
+
+    at = (history.state && history.state.n) || 0;
+    history.replaceState({ n: at }, '');
     render();
   };
 })();
