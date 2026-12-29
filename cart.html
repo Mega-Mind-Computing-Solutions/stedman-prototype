@@ -10,7 +10,7 @@
 <link rel="icon" href="assets/img/stedman-s.png" type="image/png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
-<link rel="stylesheet" href="assets/css/app.css?v=20261229144203">
+<link rel="stylesheet" href="assets/css/app.css?v=20261229150622">
 </head>
 <body data-page="cart">
 <a class="skip" href="#main">Skip to content</a>
@@ -26,8 +26,9 @@
   <div class="subnav"><div class="wrap"><nav class="primary" aria-label="Main"><a href="index.html">Home</a><a href="products.html">Products</a><a href="trade.html" data-trade>Trade</a><a href="orders.html">Orders</a><a href="index.html#about">Company</a><a href="index.html#contact">Contact</a></nav><nav class="cats" aria-label="Segments"><a href="products.html?segment=general-medicine">General Medicine</a><a href="products.html?segment=hospital-care">Hospital Care</a><a href="products.html?segment=dermatology">Dermatology</a><a href="products.html?segment=dentistry">Dentistry</a><a href="products.html?segment=paediatrics">Paediatrics</a></nav></div></div>
 </header>
 <main id="main" tabindex="-1">
-<noscript><div class="wrap"><p class="alert warn">This site needs JavaScript to show products and the cart.</p></div></noscript>
-<div class="wrap" style="padding-bottom:48px"><nav class="crumbs no-print" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">Cart</span></nav><h1>Your cart</h1><div id="cart-page"></div></div>
+<div class="wrap load-error"><div class="empty" role="alert"><h2>This page could not load</h2><p class="muted">Check your connection and try again.</p><a class="btn" href="">Reload</a></div></div>
+<noscript><style>.sk{display:none}</style><div class="wrap"><p class="alert warn">This site needs JavaScript to show products and the cart.</p></div></noscript>
+<div class="wrap" style="padding-bottom:48px"><nav class="crumbs no-print" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">Cart</span></nav><h1>Your cart</h1><div id="cart-page"><div class="sk tall" aria-hidden="true"></div></div></div>
 </main>
 <footer class="no-print">
   <div class="wrap foot">
@@ -57,11 +58,11 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="assets/js/data.js?v=20261229144203"></script>
-<script defer src="assets/js/store.js?v=20261229144203"></script>
-<script defer src="assets/js/ui.js?v=20261229144203"></script>
-<script defer src="assets/js/catalog.js?v=20261229144203"></script>
-<script defer src="assets/js/commerce.js?v=20261229144203"></script>
-<script defer src="assets/js/boot.js?v=20261229144203"></script>
+<script defer src="assets/js/data.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/store.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/ui.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/catalog.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/commerce.js?v=20261229150622" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/boot.js?v=20261229150622"></script>
 </body>
 </html>

@@ -106,18 +106,44 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;color:var(--navy);ma
 .stepper button{width:44px;height:42px;border:0;background:none;cursor:pointer;color:var(--navy);display:grid;place-items:center}
 .stepper output,.stepper input{min-width:40px;width:56px;text-align:center;border:0;margin:0;min-height:40px;padding:0;font-weight:700}
 
+/* Motion, loading and error states. The reduced-motion rule further down switches the movement off. */
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+header.site{view-transition-name:site-header}.bottom-nav{view-transition-name:site-nav}
+.products>*,#order-list>*,#cart-page,#checkout,#payment,#confirmation,#order{animation:enter .3s ease-out backwards}
+.products>:nth-child(2){animation-delay:.04s}.products>:nth-child(3){animation-delay:.08s}.products>:nth-child(n+4){animation-delay:.12s}
+@keyframes enter{from{opacity:0;translate:0 12px}}
+.toast:not(:empty){animation:enter .25s ease-out}
+/* Loading: grey shapes until the page has drawn, and behind each photo until it arrives. */
+.sk,.photo:has(img:not(.in,.failed)){background:linear-gradient(100deg,var(--subtle) 30%,#e6eeef 50%,var(--subtle) 70%) 0/200% 100%;animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+.photo img{opacity:0;transition:opacity .35s,transform .5s cubic-bezier(.2,.7,.2,1)}.photo img.in{opacity:1}
+.photo img.failed{display:none}.photo:has(img.failed)::after{content:"Image unavailable";font-size:.85rem}
+.sk{border-radius:var(--r);min-height:96px}.sk.card-sk{min-height:360px;box-shadow:none}.sk.tall{min-height:420px;margin:var(--s5) 0}
+.rail>.sk{min-width:0}
+.btn.busy{pointer-events:none}.btn.busy::after{content:"";width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .7s linear infinite}
+.btn.added{background:var(--ok);color:#fff}
+@keyframes spin{to{rotate:360deg}}
+.load-error{display:none}html.failed .load-error{display:block}html.failed .sk{display:none}
+
 /* Dialogs and drawers (native <dialog>: focus is trapped and returned) */
 dialog{border:0;border-radius:var(--r-lg);padding:0;box-shadow:var(--shadow);color:var(--text);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 dialog::backdrop{background:rgba(11,47,63,.5)}
-dialog[open]{animation:pop .18s ease-out}
 dialog .head{display:flex;justify-content:space-between;align-items:center;padding:var(--s3) var(--s3) var(--s3) var(--s4);border-bottom:1px solid var(--line)}
 dialog .head h2{font-size:1.1rem;margin:0}
 dialog .body{padding:var(--s4);overflow:auto}
 dialog.drawer{margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(400px,100vw);border-radius:0}
-dialog.drawer[open]{display:flex;flex-direction:column;animation:slide .22s ease-out}
+dialog.drawer[open]{display:flex;flex-direction:column}
 dialog.drawer .body{flex:1;min-height:0}dialog.drawer .tail{padding:var(--s4);border-top:1px solid var(--line)}
 @media(max-height:560px){dialog.drawer[open]{display:block;overflow:auto}dialog.drawer .body{overflow:visible}}
-@keyframes pop{from{opacity:0;transform:translateY(8px)}}@keyframes slide{from{transform:translateX(100%)}}
+/* Dialogs fade and drawers slide, both opening and closing. */
+dialog{opacity:0;translate:0 10px;transition:opacity .22s ease,translate .22s ease,overlay .22s allow-discrete,display .22s allow-discrete}
+dialog.drawer{opacity:1;translate:100% 0}
+dialog[open]{opacity:1;translate:0 0}
+@starting-style{dialog[open]{opacity:0;translate:0 10px}dialog.drawer[open]{opacity:1;translate:100% 0}}
+dialog::backdrop{opacity:0;transition:opacity .22s,overlay .22s allow-discrete,display .22s allow-discrete}
+dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]::backdrop{opacity:0}}
 .toast{position:fixed;left:50%;bottom:calc(var(--bottom) + var(--s4));transform:translateX(-50%);z-index:50;background:var(--navy);color:#fff;border-radius:var(--r-sm);padding:var(--s3) var(--s4);box-shadow:var(--shadow);width:max-content;max-width:calc(100vw - 24px);font-size:.9rem}
 .toast:empty{display:none}.toast a{color:#a9e3cd;margin-left:var(--s3)}
 

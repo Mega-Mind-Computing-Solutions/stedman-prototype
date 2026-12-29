@@ -104,6 +104,7 @@
       const keys = (trade() ? ['name', 'gstin', 'licence'] : []).concat(['contact', 'phone', 'email', 'street', 'city', 'pin']);
       if (!SP.check(form, keys)) return;
       writeDraft({ account: accountTag(), buyer: SP.values(form), ready: true });
+      e.target.querySelector('[type=submit]').classList.add('busy');
       location.href = 'payment.html';
     });
   };
@@ -135,6 +136,7 @@
       const f = e.target, method = SP.values(f).method;
       if (!method) { SP.errors(f, { method: 'Choose a payment method.' }); return; }
       f.querySelector('[type=submit]').disabled = true;
+      f.querySelector('[type=submit]').classList.add('busy');
       placed = true;
       const order = store.placeOrder(b, method);
       if (!order) return;
@@ -182,7 +184,7 @@
     });
     $('#kits').innerHTML = trade() ? '<h2>Saved kits</h2>' + kitList() : '';
     const saved = store.state.saved.map(SP.product).filter(Boolean);
-    $('#saved-list').innerHTML = saved.length ? '<div class="grid products">' + saved.map(SP.card).join('') + '</div>' : '<p class="muted">Use “Save for later” on a product page to keep it here.</p>';
+    $('#saved-list').innerHTML = saved.length ? '<div class="grid products">' + saved.map(SP.card).join('') + '</div>' : SP.empty('bookmark', 'Nothing saved yet', 'Use “Save for later” on a product page to keep it here.', '<a class="btn secondary" href="products.html">Browse products</a>');
     draw();
   };
 

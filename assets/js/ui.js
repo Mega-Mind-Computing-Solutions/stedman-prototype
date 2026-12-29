@@ -94,7 +94,7 @@
       active = -1;
       list.innerHTML = hits.length
         ? hits.map((p, i) => '<a role="option" id="' + list.id + '-' + i + '" tabindex="-1" aria-selected="false" href="' + SP.productUrl(p) + '"><strong>' + esc(p.name) + '</strong><br><span class="small muted">' + esc(p.ingredients ? p.ingredients.join(', ') : p.form) + '</span></a>').join('')
-        : '<p class="muted small">No product matches “' + esc(q) + '”.</p>';
+        : '<div class="empty">' + SP.icon('search') + '<p>No product matches “' + esc(q) + '”.</p><a class="btn secondary" href="products.html">Browse all products</a></div>';
       input.setAttribute('aria-expanded', String(!!hits.length));
     };
     input.addEventListener('input', draw);
@@ -167,7 +167,23 @@
     tail.hidden = !n;
   }
 
+  // A button shows that its click worked, then returns to normal.
+  SP.added = button => {
+    if (button.classList.contains('added')) return;
+    const before = button.innerHTML;
+    button.classList.add('added');
+    button.innerHTML = SP.icon('check') + 'Added';
+    setTimeout(() => { button.classList.remove('added'); button.innerHTML = before; }, 1200);
+  };
+
+  // Photos fade in when they arrive; a photo that cannot load says so.
+  const settle = img => { if (img.closest && img.closest('.photo')) img.classList.add(img.naturalWidth ? 'in' : 'failed'); };
+  document.addEventListener('load', e => settle(e.target), true);
+  document.addEventListener('error', e => settle(e.target), true);
+
   SP.boot = () => {
+    document.querySelectorAll('.photo img').forEach(img => { if (img.complete) settle(img); });
+    window.addEventListener('pageshow', () => $$('.btn.busy').forEach(b => b.classList.remove('busy')));
     SP.icons();
     drawChrome();
     store.subscribe(drawChrome);
@@ -188,7 +204,7 @@
       else if (t.hasAttribute('data-menu-open')) menu.showModal();
       else if (t.dataset.add) {
         const n = store.add(t.dataset.add, t.dataset.pack, Number(t.dataset.qty) || 1);
-        if (n) SP.toast('Added ' + n + ' × ' + SP.product(t.dataset.add).name, { href: 'cart.html', label: 'View cart' });
+        if (n) { SP.toast('Added ' + n + ' × ' + SP.product(t.dataset.add).name, { href: 'cart.html', label: 'View cart' }); SP.added(t); }
       } else if (t.dataset.step) {
         const [p, k] = t.dataset.line.split('|');
         const line = store.lines().find(l => l.productId === p && l.packId === k);
