@@ -9,7 +9,7 @@
     orders: { name: 'Order desk', note: 'Orders, customers, delivery and reports', screens: ['dashboard', 'reports', 'orders', 'customers', 'delivery'] },
     marketing: { name: 'Marketing and SEO', note: 'Coupons, reviews and SEO', screens: ['dashboard', 'coupons', 'reviews', 'seo'] }
   };
-  const SCREENS = { dashboard: 'Dashboard', reports: 'Sales reports', products: 'Products', stock: 'Stock', import: 'Import and export', orders: 'Orders', customers: 'Customers', coupons: 'Coupons', delivery: 'Delivery', reviews: 'Reviews', seo: 'SEO', profile: 'Profile' };
+  const SCREENS = { dashboard: 'Dashboard', reports: 'Sales reports', products: 'Products', stock: 'Stock', import: 'Import and export', orders: 'Orders', customers: 'Customers', coupons: 'Coupons', delivery: 'Delivery', reviews: 'Reviews', seo: 'SEO', staff: 'Staff', profile: 'Profile' };
   const PAGES = { home: 'Home', products: 'Products', product: 'Product (default)', brands: 'Brands', needs: 'Shop by need', cart: 'Cart', checkout: 'Checkout', orders: 'Orders', login: 'Sign in', account: 'My account', about: 'About', quality: 'Quality', contact: 'Contact', faq: 'Questions', 'side-effects': 'Report a side effect', privacy: 'Privacy', terms: 'Terms', returns: 'Returns and refunds', shipping: 'Shipping', disclaimer: 'Medical disclaimer' };
   const LOW_STOCK = 10;
 
@@ -22,9 +22,32 @@
   const osDark = window.matchMedia('(prefers-color-scheme: dark)');
   const isDark = () => (saved(THEME) ? saved(THEME) === 'dark' : osDark.matches);
   const isCompact = () => saved(DENSITY) === 'compact';
+  // Demo staff accounts, kept in this browser only. New and reset passwords are made by the app and are readable;
+  // one a person chooses is kept only as a salted hash. Anyone using the browser can still change these records:
+  // this shows the flow and protects nothing.
+  const STAFF = 'stedman.staff.users';
+  const newPass = () => 'demo-' + (1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000);
+  const seedStaff = () => Object.keys(ROLES).map(k => ({ id: k, name: ROLES[k].name, user: k, role: k, active: true, pass: newPass() }));
+  let memoryStaff = null;
+  const saveStaff = list => { memoryStaff = list; keep(STAFF, JSON.stringify(list)); };
+  const staffList = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(STAFF));
+      if (Array.isArray(list) && list.some(u => u && u.active && u.role === 'admin')) return list.filter(u => u && ROLES[u.role]);
+    } catch (e) {}
+    if (!memoryStaff) memoryStaff = seedStaff();
+    keep(STAFF, JSON.stringify(memoryStaff));
+    return memoryStaff;
+  };
+  const changeStaff = (id, patch) => saveStaff(staffList().map(u => (u.id === id ? Object.assign({}, u, patch) : u)));
+  const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+  const hashPass = async (pass, salt) => hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']), 256));
+  const matches = async (u, typed) => (u.hash ? await hashPass(typed, u.salt) === u.hash : u.pass === typed.trim());
   let memoryRole = null;
-  const role = () => { let r = memoryRole; try { r = sessionStorage.getItem(SESSION); } catch (e) {} return ROLES[r] ? r : null; };
-  const setRole = r => { memoryRole = r; try { if (r) sessionStorage.setItem(SESSION, r); else sessionStorage.removeItem(SESSION); } catch (e) {} };
+  // The session holds a staff id. A deactivated or removed account is signed out on the next screen.
+  const me = () => { let id = memoryRole; try { id = sessionStorage.getItem(SESSION); } catch (e) {} return id ? staffList().find(u => u.id === id && u.active) || null : null; };
+  const role = () => (me() || {}).role || null;
+  const setRole = id => { memoryRole = id; try { if (id) sessionStorage.setItem(SESSION, id); else sessionStorage.removeItem(SESSION); } catch (e) {} };
   const can = screen => !!role() && (screen === 'profile' || !ROLES[role()].screens || ROLES[role()].screens.includes(screen));
 
   /* ---------- Small helpers ---------- */
@@ -324,21 +347,45 @@
     return days;
   }
 
-  // Self-entered, kept per role in this browser: nothing is verified.
+  // A new password is pointed out until the screen changes; the sign-in page also lists demo passwords.
+  let issued = null;
+  const issuedNote = () => (issued ? '<div class="alert ok adm-issued" role="status" tabindex="-1"><strong>New password for ' + esc(issued.user) + ': <code>' + esc(issued.pass) + '</code></strong><br><span class="small">The old one no longer works. Demonstration only.</span></div>' : '');
+  const roleSelect = current => '<label>Role<select name="staffrole">' + Object.entries(ROLES).map(([k, r]) => '<option value="' + k + '"' + (k === current ? ' selected' : '') + '>' + r.name + '</option>').join('') + '</select></label>';
+  // The buttons sit far down their screens, so the new password is brought into view.
+  const showIssued = () => { const n = $('.adm-issued'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true }); } };
+  const lastAdmin = u => u.role === 'admin' && u.active && !staffList().some(x => x.id !== u.id && x.active && x.role === 'admin');
+
+  view.staff = id => {
+    const list = staffList(), notice = '<p class="alert warn small">Demonstration only, not secure. Staff added here exist only in this browser and cannot sign in on another device. Real staff logins need a server.</p>';
+    if (id) {
+      const u = list.find(x => x.id === id);
+      if (!u) return SP.empty('users', 'No such staff member', 'Choose one from the list.', '<a class="btn" href="#staff">All staff</a>');
+      page.title = u.name;
+      page.back = ['staff', 'All staff'];
+      return notice + issuedNote() + '<form data-form="staff-edit" data-id="' + esc(u.id) + '" class="card stack" novalidate><h2>Details</h2><div class="fields">' + input('fullname', 'Full name', u.name, 'maxlength="40"') + roleSelect(u.role) + '</div><p class="small muted">Username: ' + esc(u.user) + '</p><div class="row"><button type="submit" class="btn">Save changes</button></div></form>' +
+        card('Access', '<p>' + badge(u.active ? 'Active' : 'Deactivated', u.active ? 'ok' : 'plain') + '</p><div class="row">' + button('staff-reset', u.id, 'Reset password') + (u.id === me().id ? '' : button('staff-toggle', u.id, u.active ? 'Deactivate' : 'Reactivate')) + '</div>');
+    }
+    return notice + issuedNote() + '<div class="card flush">' + table(['Name', 'Username', 'Role', 'Status', 'Last sign-in'], list.map(u => ['<a href="#staff/' + encodeURIComponent(u.id) + '">' + esc(u.name) + '</a>', esc(u.user), ROLES[u.role].name, badge(u.active ? 'Active' : 'Deactivated', u.active ? 'ok' : 'plain'), esc(u.last || 'Never')]), []) + '</div>' +
+      '<form data-form="staff-add" class="card stack" novalidate><h2>Add staff</h2><div class="fields">' + input('fullname', 'Full name', '', 'maxlength="40" autocomplete="off"') + input('username', 'Username', '', 'maxlength="20" autocomplete="off" autocapitalize="none"') + roleSelect('orders') + '</div><p class="small muted">A demo password is made for them. It is shown after adding and listed on the sign-in page.</p><div class="row"><button type="submit" class="btn">Add staff</button></div></form>';
+  };
+
+  // Self-entered, kept per account in this browser.
   const PROFILE = 'stedman.staff.profile';
   const profiles = () => { try { return JSON.parse(localStorage.getItem(PROFILE)) || {}; } catch (e) { return {}; } };
-  const myProfile = () => profiles()[role()] || {};
-  const myName = () => myProfile().name || ROLES[role()].name;
+  const myProfile = () => profiles()[(me() || {}).id] || {};
+  const myName = () => myProfile().name || me().name;
+  const saveMine = patch => keep(PROFILE, JSON.stringify(Object.assign(profiles(), { [me().id]: Object.assign(myProfile(), patch) })));
 
   view.profile = () => {
-    const me = ROLES[role()], p = myProfile(), open = Object.keys(SCREENS).filter(k => k !== 'profile' && can(k));
-    page.sub = 'Demonstration only: a role is chosen, not verified.';
+    const mine = ROLES[role()], p = myProfile(), open = Object.keys(SCREENS).filter(k => k !== 'profile' && can(k));
+    page.sub = 'Demonstration only: this sign-in is not secure.';
     const toggle = (act, on, ic, label) => '<button type="button" class="btn secondary" data-act="' + act + '" aria-pressed="' + on + '">' + icon(ic) + label + '</button>';
-    return card('', '<div class="adm-profile"><b class="ava" aria-hidden="true">' + SP.avatar({ name: myName(), id: '' }) + '</b><div><h2>' + esc(myName()) + '</h2><p class="muted">' + me.name + ': ' + me.note + '</p></div></div>') +
+    return card('', '<div class="adm-profile"><b class="ava" aria-hidden="true">' + SP.avatar({ name: myName(), id: '' }) + '</b><div><h2>' + esc(myName()) + '</h2><p class="muted">' + mine.name + ': ' + mine.note + '<br>Username: ' + esc(me().user) + '</p></div></div>') + issuedNote() +
       card('Your details', '<form data-form="profile" class="stack" novalidate><div class="fields">' + input('display', 'Display name (optional)', p.name || '', 'maxlength="40" autocomplete="nickname"') +
         '<label>Start screen after sign-in<select name="start">' + open.map(k => '<option value="' + k + '"' + (k === p.start ? ' selected' : '') + '>' + SCREENS[k] + '</option>').join('') + '</select></label></div>' +
-        '<p class="small muted">Kept for this role in this browser only. Not verified.</p><div class="row"><button type="submit" class="btn">Save profile</button></div></form>') +
+        '<p class="small muted">Kept for your account in this browser only.</p><div class="row"><button type="submit" class="btn">Save profile</button></div></form>') +
       card('Notifications', '<form data-form="notify" class="stack">' + [['orders', 'Orders to handle'], ['reviews', 'Reviews to approve'], ['stock', 'Low stock']].filter(n => can(n[0])).map(n => '<label class="check"><input type="checkbox" name="' + n[0] + '"' + ((p.notify || {})[n[0]] === false ? '' : ' checked') + '><span>' + n[1] + '</span></label>').join('') + '<p class="small muted">Chooses what the bell shows. Nothing is sent by email or message.</p><div class="row"><button type="submit" class="btn secondary">Save notifications</button></div></form>') +
+      card('Change password', '<form data-form="password" class="stack" novalidate><p class="alert warn small">Demonstration only, not secure. Make up a password for this demo; never use a real one.</p><div class="fields">' + input('current', 'Current password', '', 'type="password" autocomplete="off" maxlength="64"') + input('next', 'New password (at least 8 characters)', '', 'type="password" autocomplete="off" maxlength="64"') + input('confirm', 'Confirm new password', '', 'type="password" autocomplete="off" maxlength="64"') + '</div><div class="row"><button type="submit" class="btn secondary">Change password</button></div></form>') +
       card('Display', '<div class="row">' + toggle('theme', isDark(), 'moon', 'Dark mode') + toggle('density', isCompact(), 'rows', 'Compact rows') + '</div>') +
       '<p class="muted">This role can open: ' + open.map(k => SCREENS[k]).join(', ') + '.</p>' +
       '<div class="row">' + button('signout', '', icon('logout') + 'Sign out') + '</div>';
@@ -348,7 +395,7 @@
     const orders = retailOrders(), products = SP.allProducts;
     const open = orders.filter(o => OPEN.includes(o.status)).length, pending = shop.data.reviews.filter(r => r.status === 'pending').length;
     const out = products.filter(p => p.stock < 1).length, low = products.filter(p => p.stock < LOW_STOCK).length;
-    page.sub = 'Signed in as ' + esc(myName()) + (myProfile().name ? ' (' + ROLES[role()].name + ')' : '') + '.';
+    page.sub = 'Signed in as ' + esc(myName()) + (myName() !== ROLES[role()].name ? ' (' + ROLES[role()].name + ')' : '') + '.';
     // The first four figures a role may see are the headline tiles; the others sit in a short list.
     const figures = [['reports', 'Net sales', money(sum(orders, net)), 'rupee'], ['orders', 'Orders', orders.length, 'clipboard'], ['orders', 'To fulfil', open, 'box'], ['reviews', 'Reviews to approve', pending, 'star'],
       ['coupons', 'Active coupons', shop.data.coupons.filter(c => c.active).length, 'tag'], ['stock', 'Low stock (under ' + LOW_STOCK + ')', low, 'alert'], ['products', 'Hidden products', products.filter(p => p.hidden).length, 'eyeoff']].filter(f => can(f[0]));
@@ -609,16 +656,15 @@
   };
 
   /* ---------- Frame, routing and actions ---------- */
-  const GROUPS = [['Overview', ['dashboard', 'reports']], ['Catalogue', ['products', 'stock', 'import']], ['Sales', ['orders', 'customers', 'delivery']], ['Marketing', ['coupons', 'reviews', 'seo']]];
-  const ICON = { dashboard: 'dashboard', reports: 'chart', products: 'pill', stock: 'box', import: 'swap', orders: 'clipboard', customers: 'users', delivery: 'truck', coupons: 'tag', reviews: 'star', seo: 'globe', profile: 'users' };
-  const ROLE_ICON = { admin: 'shield', catalogue: 'pill', orders: 'clipboard', marketing: 'tag' };
+  const GROUPS = [['Overview', ['dashboard', 'reports']], ['Catalogue', ['products', 'stock', 'import']], ['Sales', ['orders', 'customers', 'delivery']], ['Marketing', ['coupons', 'reviews', 'seo']], ['Admin', ['staff']]];
+  const ICON = { dashboard: 'dashboard', reports: 'chart', products: 'pill', stock: 'box', import: 'swap', orders: 'clipboard', customers: 'users', delivery: 'truck', coupons: 'tag', reviews: 'star', seo: 'globe', staff: 'users', profile: 'users' };
   const brand = '<img src="assets/img/stedman-s.png" alt="" width="46" height="32"><span><strong>Stedman</strong><small>Staff admin</small></span>';
 
   function render(moved) {
     const root = $('#admin');
     store.refresh(); shop.refresh();
     const at = address();
-    if (at.path !== here) picked.clear();
+    if (at.path !== here) { picked.clear(); issued = null; }
     here = at.path; query = at.params;
     let [screen, id] = here.split('/');
     try { id = id && decodeURIComponent(id); } catch (e) { id = ''; }
@@ -627,9 +673,11 @@
     if (!role()) {
       document.title = 'Staff sign-in · Stedman admin';
       root.innerHTML = '<div class="adm-signin"><div class="adm-signin-card"><div class="adm-signin-brand on-navy"><div class="adm-brand">' + brand + '</div><p>Products, stock, orders, customers, coupons, reviews and search settings for the online shop.</p>' + badge('Prototype', 'warn') + '</div>' +
-        '<form data-form="signin" class="stack"><b class="ava adm-face" aria-hidden="true">' + SP.avatar(null) + '</b><h1>Staff sign-in</h1><p class="alert warn small">Demonstration only. There is no password and no real security: choose a role to see what it can open. Changes stay in this browser.</p><fieldset class="stack"><legend>Role</legend>' +
-        Object.entries(ROLES).map(([k, r], i) => '<label class="option"><input type="radio" name="role" value="' + k + '"' + (i ? '' : ' checked') + '><span>' + r.name + '<br><span class="small muted">' + r.note + '</span></span>' + icon(ROLE_ICON[k]) + '</label>').join('') +
-        '</fieldset><button class="btn block">Enter the demo admin' + icon('arrow') + '</button><a class="btn ghost" href="index.html">Back to the shop</a></form></div></div>';
+        '<form data-form="signin" class="stack" novalidate><b class="ava adm-face" aria-hidden="true">' + SP.avatar(null) + '</b><h1>Staff sign-in</h1><p class="alert warn small">Demonstration only, not secure. Use a demo password or one made up for this demo; never a real one. Accounts stay in this browser.</p>' +
+        input('username', 'Username', 'admin', 'autocomplete="off" autocapitalize="none"') + input('password', 'Password', (staffList().find(u => u.user === 'admin' && u.active) || {}).pass || '', 'type="password" autocomplete="off"') +
+        '<button class="btn block">Sign in (demo)' + icon('arrow') + '</button>' +
+        '<details class="adm-demo"><summary>Show demo passwords</summary><ul class="small">' + staffList().filter(u => u.active).map(u => '<li><strong>' + esc(u.user) + '</strong> ' + (u.pass ? esc(u.pass) : '<em>their own password</em>') + ' (' + ROLES[u.role].name + ')</li>').join('') + '</ul>' + button('staff-restore', '', 'Reset demo staff', 'ghost') + '</details>' +
+        '<a class="btn ghost" href="index.html">Back to the shop</a></form></div></div>';
       return;
     }
     const known = Object.prototype.hasOwnProperty.call(SCREENS, parent) && Object.prototype.hasOwnProperty.call(view, screen);
@@ -645,7 +693,7 @@
     const folded = (saved(FOLDED) || '').split(',');
     const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<details data-group="' + name + '"' + (railed() || keys.includes(parent) || !folded.includes(name) ? ' open' : '') + '><summary>' + name + '</summary><ul>' + keys.filter(can).map(item).join('') + '</ul></details>' : '')).join('') + '</nav>';
     const face = SP.avatar({ name: myName(), id: '' });
-    const who = '<a class="adm-who" href="#profile" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + esc(myName()) + '</strong><small>' + (myProfile().name ? ROLES[role()].name : ROLES[role()].note) + '</small></span></a>';
+    const who = '<a class="adm-who" href="#profile" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + esc(myName()) + '</strong><small>' + (myName() !== ROLES[role()].name ? ROLES[role()].name : ROLES[role()].note) + '</small></span></a>';
     const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
     if (known && !id) lastQuery[screen] = query.toString();
     const looks = '<button type="button" class="icon-btn" data-act="theme" aria-pressed="' + isDark() + '" aria-label="Dark mode" title="Dark mode">' + icon('moon') + '</button>' +
@@ -877,6 +925,24 @@
       if (menu) menu.close();
       if (dirty()) ask(Object.assign({}, DISCARD, { title: 'Sign out and discard unsaved changes?', yes: 'Sign out' }), leave); else leave();
     },
+    'staff-reset': id => {
+      const u = staffList().find(x => x.id === id);
+      if (u) ask({ title: 'Reset the password for ' + u.name + '?', text: 'Their current password stops working.', yes: 'Reset password', no: 'Keep it' }, () => {
+        const pass = newPass();
+        changeStaff(id, { pass, hash: undefined, salt: undefined });
+        issued = { user: u.user, pass };
+        done('Password reset');
+        showIssued();
+      });
+    },
+    'staff-toggle': id => {
+      const u = staffList().find(x => x.id === id);
+      if (!u || u.id === me().id) return;
+      if (lastAdmin(u)) return SP.toast('Keep at least one active administrator.');
+      if (!u.active) { changeStaff(id, { active: true }); return done(u.name + ' reactivated'); }
+      ask({ title: 'Deactivate ' + u.name + '?', text: 'They can no longer sign in. You can reactivate them later.', yes: 'Deactivate', no: 'Keep active' }, () => { changeStaff(id, { active: false }); done(u.name + ' deactivated'); });
+    },
+    'staff-restore': () => role() ? null : ask({ title: 'Reset demo staff?', text: 'Staff you added are removed and the four demo accounts get new passwords.', yes: 'Reset', no: 'Cancel' }, () => { saveStaff(seedStaff()); render(); }),
     theme: () => { keep(THEME, isDark() ? 'light' : 'dark'); applyLooks(); },
     density: () => { keep(DENSITY, isCompact() ? '' : 'compact'); applyLooks(); },
     find: () => openFind(),
@@ -942,21 +1008,63 @@
   const num = v => (String(v).trim() === '' ? NaN : Number(v));
   const whole = v => Number.isInteger(num(v)) && num(v) >= 0;
   const forms = {
-    signin: (form, v) => {
-      setRole(v.role);
+    signin: async (form, v) => {
+      const name = String(v.username || '').trim().toLowerCase();
+      const found = staffList().find(x => x.active && x.user.toLowerCase() === name);
+      const u = found && await matches(found, String(v.password || '')) ? found : null;
+      if (!SP.errors(form, u ? {} : { password: 'Wrong username or password, or the account is deactivated.' })) return;
+      changeStaff(u.id, { last: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) });
+      setRole(u.id);
       const start = myProfile().start;
       if (!location.hash && start && can(start)) history.replaceState(history.state, '', '#' + start);
       render(true);
     },
+    password: async (form, v) => {
+      const who = me(), current = String(v.current || ''), next = String(v.next || ''), errors = {};
+      const send = $('[type=submit]', form);
+      send.disabled = true;
+      try {
+        if (!(await matches(who, current))) errors.current = 'That is not your current password.';
+        if (next.length < 8 || !next.trim()) errors.next = 'Use at least 8 characters.';
+        else if (next === current) errors.next = 'Choose a password different from the current one.';
+        if (v.confirm !== next) errors.confirm = 'The two new passwords do not match.';
+        if (!SP.errors(form, errors)) return;
+        const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+        changeStaff(who.id, { salt, hash: await hashPass(next, salt), pass: undefined });
+        issued = null;
+        done('Password changed', 'password');
+      } catch (e) {
+        SP.toast('The password could not be changed. Try again.');
+      } finally { send.disabled = false; }
+    },
+    'staff-add': (form, v) => {
+      const name = String(v.fullname || '').trim(), user = String(v.username || '').trim().toLowerCase(), errors = {};
+      if (name.length < 2) errors.fullname = 'Enter at least 2 characters.';
+      if (!/^[a-z0-9._-]{3,20}$/.test(user)) errors.username = 'Use 3 to 20 letters, numbers, dots, dashes or underscores.';
+      else if (staffList().some(u => u.user.toLowerCase() === user)) errors.username = 'That username is already used.';
+      if (!SP.errors(form, errors) || !ROLES[v.staffrole]) return;
+      const pass = newPass();
+      saveStaff(staffList().concat({ id: 'u' + Date.now().toString(36), name, user, role: v.staffrole, active: true, pass }));
+      issued = { user, pass };
+      done('Staff added', 'staff-add');
+      showIssued();
+    },
+    'staff-edit': (form, v, id) => {
+      const u = staffList().find(x => x.id === id), name = String(v.fullname || '').trim();
+      if (!u || !ROLES[v.staffrole]) return done();
+      if (!SP.errors(form, name.length < 2 ? { fullname: 'Enter at least 2 characters.' } : v.staffrole !== 'admin' && lastAdmin(u) ? { staffrole: 'Keep at least one active administrator.' } : {})) return;
+      changeStaff(id, { name, role: v.staffrole });
+      done('Staff saved', 'staff-edit');
+    },
     profile: (form, v) => {
       const name = String(v.display || '').trim();
       if (!SP.errors(form, name.length === 1 ? { display: 'Use at least 2 characters, or leave it blank.' } : {})) return;
-      keep(PROFILE, JSON.stringify(Object.assign(profiles(), { [role()]: Object.assign(myProfile(), { name, start: v.start }) })));
+      saveMine({ name, start: v.start });
       done('Profile saved', 'profile');
     },
     notify: (form, v) => {
       const notify = { orders: !!v.orders, reviews: !!v.reviews, stock: !!v.stock };
-      keep(PROFILE, JSON.stringify(Object.assign(profiles(), { [role()]: Object.assign(myProfile(), { notify }) })));
+      saveMine({ notify });
       done('Notifications saved', 'notify');
     },
     report: (form, v) => setQuery({ from: v.from, to: v.to, samples: v.samples ? null : '0', 'day.page': null, 'sold.page': null }, true),
@@ -1054,7 +1162,7 @@
     tech: (form, v) => { shop.update(d => { d.robots = v.robots; d.analytics = v.analytics.trim(); }); done('Saved (preview only)', 'tech'); }
   };
   // Which screen each form and button belongs to, so a role change cannot be bypassed by a stale page.
-  const OWNER = { 'bulk-hide': 'products', 'bulk-show': 'products', 'bulk-advance': 'orders', 'bulk-approve': 'reviews', 'bulk-reject': 'reviews', 'bulk-enable': 'coupons', 'bulk-disable': 'coupons', product: 'products', stock: 'stock', import: 'import', 'apply-import': 'import', export: 'import', status: 'orders', refund: 'orders', cancel: 'orders', coupon: 'coupons', 'coupon-toggle': 'coupons', 'coupon-delete': 'coupons', delivery: 'delivery', approve: 'reviews', reject: 'reviews', 'seo-page': 'seo', 'seo-product': 'seo', redirect: 'seo', 'redirect-delete': 'seo', tech: 'seo', 'report-csv': 'reports' };
+  const OWNER = { 'bulk-hide': 'products', 'bulk-show': 'products', 'bulk-advance': 'orders', 'bulk-approve': 'reviews', 'bulk-reject': 'reviews', 'bulk-enable': 'coupons', 'bulk-disable': 'coupons', product: 'products', stock: 'stock', import: 'import', 'apply-import': 'import', export: 'import', status: 'orders', refund: 'orders', cancel: 'orders', coupon: 'coupons', 'coupon-toggle': 'coupons', 'coupon-delete': 'coupons', delivery: 'delivery', approve: 'reviews', reject: 'reviews', 'seo-page': 'seo', 'seo-product': 'seo', redirect: 'seo', 'redirect-delete': 'seo', tech: 'seo', 'report-csv': 'reports', 'staff-add': 'staff', 'staff-edit': 'staff', 'staff-reset': 'staff', 'staff-toggle': 'staff' };
   const allowed = name => !OWNER[name] || can(OWNER[name]);
 
   SP.pages.admin = () => {
@@ -1063,7 +1171,9 @@
       const menu = $('#adm-menu');
       if (menu && menu.open && (e.target === menu || e.target.closest('#adm-menu a'))) menu.close(); // a tap outside the panel, or on a link to the screen already open
       const t = e.target.closest('[data-act]');
-      if (!t || !allowed(t.dataset.act)) return;
+      if (!t) return;
+      if (!role() && t.dataset.act !== 'staff-restore') return render(); // signed out elsewhere, or deactivated
+      if (!allowed(t.dataset.act)) return;
       store.refresh(); shop.refresh();
       actions[t.dataset.act](t.dataset.id, t, e);
     });
@@ -1080,7 +1190,7 @@
     root.addEventListener('submit', e => {
       e.preventDefault();
       const form = e.target, name = form.dataset.form;
-      if (!allowed(name)) return render();
+      if ((!role() && name !== 'signin') || !allowed(name)) return render();
       store.refresh(); shop.refresh();
       forms[name](form, SP.values(form), form.dataset.id);
     });

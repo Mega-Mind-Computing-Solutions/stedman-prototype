@@ -165,7 +165,7 @@ a.adm-tile:hover{border-color:var(--accent);box-shadow:var(--shadow)}
 .adm-loading .sk{border-radius:14px}.adm-loading .tall{grid-column:1/-1;margin:0}
 .adm-signin{display:grid;place-items:center;min-height:calc(100dvh - var(--bottom));padding:var(--s4)}
 .adm-signin-card{display:grid;width:min(100%,860px);border:1px solid var(--line);border-radius:20px;background:#fff;box-shadow:var(--shadow);overflow:hidden}
-.adm-signin-brand{display:flex;flex-direction:column;gap:var(--s3);align-items:flex-start;padding:var(--s5);background:linear-gradient(160deg,var(--navy),#0b5a66);color:#d6e2f5}
+.adm-signin-brand{display:flex;flex-direction:column;gap:var(--s3);align-items:flex-start;padding:var(--s5);background:linear-gradient(160deg,var(--navy),#1457c2);color:#d6e2f5}
 .adm-signin-brand p{margin:0;font-size:.9rem}
 .adm-signin form{padding:var(--s5)}.adm-signin h1{margin:0}
 .adm-signin .option{align-items:center}.adm-signin .option>span{flex:1}.adm-signin .option .icon{color:var(--accent)}
@@ -234,7 +234,7 @@ body[data-layout=admin] .adm-undo .btn.ghost{color:#bcd6ff}body[data-layout=admi
   .adm-dark .adm-seg{background:#0e1829}.adm-dark .adm-seg button[aria-pressed=true]{background:#1f3941}.adm-dark .adm-seg .adm-pill{background:#121d30}.adm-dark .adm-seg [aria-pressed=true] .adm-pill{background:var(--accent-tint)}
   .adm-dark #admin tbody tr:hover{background:#182b32}
   .adm-dark .adm-side{background:#081a33}
-  .adm-dark .adm-signin-brand{background:linear-gradient(160deg,#081a33,#0b4650)}.adm-dark .adm-signin-brand .badge.warn{background:var(--warn-tint)}
+  .adm-dark .adm-signin-brand{background:linear-gradient(160deg,#081a33,#0e3a80)}.adm-dark .adm-signin-brand .badge.warn{background:var(--warn-tint)}
   .adm-dark .adm-step{background:#24505b}
   .adm-dark .toast,.adm-dark .adm-undo{background:#24434d;color:#fff}
   .adm-dark .adm-undo .btn.secondary{border-color:#a7b6d2}
@@ -261,3 +261,4 @@ a.adm-who{color:inherit;text-decoration:none;min-height:44px}a.adm-who:hover str
 .adm-pop a{display:flex;align-items:center;min-height:40px;text-decoration:none;color:var(--navy);font-size:.9rem}.adm-pop a:hover{color:var(--accent)}.adm-pop p{margin:0}
 @media(max-width:479px){.adm-top .adm-menu{position:static}.adm-pop{right:var(--s3);top:52px}}
 @media(pointer:coarse){.adm-nav summary,.adm-pop a{min-height:44px}}
+.adm-demo summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:.875rem}.adm-demo ul{margin:0 0 var(--s2);padding-left:var(--s4);overflow-wrap:anywhere}
