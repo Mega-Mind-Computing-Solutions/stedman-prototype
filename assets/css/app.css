@@ -302,7 +302,12 @@ html[data-theme=dark] .pc-off{color:#7fd6a0}
 
 /* Sign-in link in the header: icon only on small screens. */
 header.site .account[data-customer]{white-space:nowrap}
-@media(max-width:899px){header.site .account[data-customer]{display:inline-flex;padding:0 10px}header.site .account[data-customer] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+/* Round avatar: a person icon when signed out, initials when signed in. */
+.ava{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--brand-bg);color:#fff;font:700 .8rem var(--font);box-shadow:0 0 0 2px var(--accent)}
+.ava [data-icon],.ava svg{width:18px;height:18px}
+header.site .account[data-customer]{gap:var(--s2);min-width:44px;min-height:44px}
+@media(max-width:1199px){header.site .account[data-customer]{gap:0;padding:0;justify-content:center}}
+@media(max-width:1023.98px){header.site .account[data-customer]{display:inline-flex;padding:0 10px}header.site .account[data-customer] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .badge+.badge{margin-left:var(--s2)}
 .chat[hidden]{display:none}
 /* Most phones: no gap between header items, so the full name fits. */

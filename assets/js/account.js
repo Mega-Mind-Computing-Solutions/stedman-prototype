@@ -87,7 +87,7 @@
 
     function drawProfile() {
       const p = store.profile(), byEmail = p.id.includes('@');
-      $('#profile').innerHTML = '<form class="card stack" id="profile-form" novalidate><div class="fields">' + field('acct_name', 'Name', p.name, 'autocomplete="name" maxlength="60"') +
+      $('#profile').innerHTML = '<form class="card stack" id="profile-form" novalidate><div class="acct-who"><b class="ava" aria-hidden="true">' + SP.avatar(p) + '</b><strong>' + esc(p.name || (byEmail ? p.email : p.phone)) + '</strong></div><div class="fields">' + field('acct_name', 'Name', p.name, 'autocomplete="name" maxlength="60"') +
         '<label>' + (byEmail ? 'Email' : 'Mobile number') + ' (used to sign in)<input value="' + esc(byEmail ? p.email : p.phone) + '" readonly></label>' +
         (byEmail ? field('acct_mobile', 'Mobile number (optional)', p.phone, 'type="tel" autocomplete="tel" maxlength="16"') : field('acct_email', 'Email (optional)', p.email, 'type="email" autocomplete="email" maxlength="80"')) +
         '</div><div class="row"><button type="submit" class="btn">Save profile</button></div></form>';
@@ -97,6 +97,9 @@
         if (!SP.check(e.target, ['acct_name', key])) return;
         const v = SP.values(e.target);
         store.updateProfile({ name: v.acct_name.trim(), [byEmail ? 'phone' : 'email']: v[key].trim() });
+        const now = store.profile();
+        $('#profile .ava').innerHTML = SP.avatar(now);
+        $('#profile .acct-who strong').textContent = now.name;
         SP.toast('Profile saved');
       });
     }

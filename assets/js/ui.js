@@ -302,13 +302,22 @@
   SP.values = form => Object.fromEntries(new FormData(form));
   SP.check = (form, keys) => SP.errors(form, SP.validate(SP.values(form), keys));
 
+  // What goes inside a round avatar: initials from the name, else the email, else a person icon.
+  SP.avatar = p => {
+    const words = String((p && p.name) || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length > 1) words.splice(1, words.length - 2);
+    const email = p && p.id.includes('@') ? p.id : '';
+    const text = (words.length ? words : email ? [email] : []).map(w => Array.from(w)[0]).join('').toUpperCase();
+    return text ? esc(text) : SP.icon('user');
+  };
+
   function drawChrome() {
     const n = store.count(), trade = store.mode() === 'trade';
     $$('.count').forEach(c => { c.textContent = n || ''; });
     $$('[data-cart-open]').forEach(b => b.setAttribute('aria-label', 'Cart, ' + n + ' item' + (n === 1 ? '' : 's')));
     const pending = SP.rules.trade && !!store.state.trade && !trade;
     $$('[data-account]').forEach(a => { a.textContent = trade ? 'Trade account' : pending ? 'Application pending' : 'Trade login'; });
-    $$('[data-customer]').forEach(a => { const inn = !!store.state.customer; a.setAttribute('href', inn ? 'account.html' : 'login.html'); a.querySelector('span').textContent = inn ? 'My account' : 'Sign in'; a.setAttribute('aria-label', inn ? 'My account' : 'Sign in'); });
+    $$('[data-customer]').forEach(a => { const inn = !!store.state.customer; a.setAttribute('href', inn ? 'account.html' : 'login.html'); a.querySelector('span').textContent = inn ? 'My account' : 'Sign in'; a.setAttribute('aria-label', inn ? 'My account' : 'Sign in'); const ava = a.querySelector('.ava'); if (ava) ava.innerHTML = SP.avatar(store.profile()); });
     $$('[data-mode-label]').forEach(a => { a.textContent = trade ? 'Signed in to a trade account: case prices, excl. GST' : 'Retail prices (MRP)'; });
     const body = $('#cart-body'), tail = $('#cart-tail');
     if (!body) return;

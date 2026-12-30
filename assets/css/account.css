@@ -7,4 +7,5 @@
 .acct-wish{display:flex;flex-direction:column;gap:var(--s2);min-width:0}.acct-wish .product{flex:1}
 #acct-addresses>.row,#acct-orders>.row,.acct-head{margin-bottom:var(--s3)}
 #profile input[readonly]{background:var(--subtle)}
+.acct-who{display:flex;align-items:center;gap:var(--s3);min-width:0}.acct-who strong{overflow-wrap:anywhere;min-width:0}.acct-who .ava{width:64px;height:64px;font-size:1.3rem}.acct-who .ava svg{width:30px;height:30px}
 .acct-code{font-size:1.5rem;letter-spacing:.2em}
