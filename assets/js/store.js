@@ -182,6 +182,13 @@
         state.customer = { id }; save();
       },
       customerLogout() { state.customer = null; save(); },
+      // Removes the profile and saved addresses. Orders already placed keep their own copy of the buyer.
+      deleteCustomer() {
+        if (!state.customer) return;
+        delete state.addresses['c:' + state.customer.id];
+        delete state.profiles[state.customer.id];
+        state.customer = null; save();
+      },
       profile: () => (state.customer ? Object.assign({ id: state.customer.id }, state.profiles[state.customer.id]) : null),
       updateProfile(patch) { if (state.customer) { state.profiles[state.customer.id] = Object.assign({}, state.profiles[state.customer.id], patch); save(); } },
       addresses: () => (state.customer ? state.addresses[owner()] || [] : []),

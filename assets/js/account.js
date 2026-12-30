@@ -90,13 +90,15 @@
       $('#profile').innerHTML = '<form class="card stack" id="profile-form" novalidate><div class="acct-who"><b class="ava" aria-hidden="true">' + SP.avatar(p) + '</b><strong>' + esc(p.name || (byEmail ? p.email : p.phone)) + '</strong></div><div class="fields">' + field('acct_name', 'Name', p.name, 'autocomplete="name" maxlength="60"') +
         '<label>' + (byEmail ? 'Email' : 'Mobile number') + ' (used to sign in)<input value="' + esc(byEmail ? p.email : p.phone) + '" readonly></label>' +
         (byEmail ? field('acct_mobile', 'Mobile number (optional)', p.phone, 'type="tel" autocomplete="tel" maxlength="16"') : field('acct_email', 'Email (optional)', p.email, 'type="email" autocomplete="email" maxlength="80"')) +
-        '</div><div class="row"><button type="submit" class="btn">Save profile</button></div></form>';
+        '<label>Preferred payment method (optional)<select name="acct_pay"><option value="">No preference</option>' + SP.retailMethods.map(([m]) => '<option' + (m === p.pay ? ' selected' : '') + '>' + m + '</option>').join('') + '</select></label>' +
+        '</div><p class="small muted" style="margin:0">The optional contact and payment method fill in checkout. They are not used to sign in.</p>' +
+        '<div class="row between"><button type="submit" class="btn">Save profile</button><div class="row"><button type="button" class="btn ghost" id="acct-delete">Delete my details</button><button type="button" class="btn secondary" id="acct-out">Sign out</button></div></div></form>';
       $('#profile-form').addEventListener('submit', e => {
         e.preventDefault();
         const key = byEmail ? 'acct_mobile' : 'acct_email';
         if (!SP.check(e.target, ['acct_name', key])) return;
         const v = SP.values(e.target);
-        store.updateProfile({ name: v.acct_name.trim(), [byEmail ? 'phone' : 'email']: v[key].trim() });
+        store.updateProfile({ name: v.acct_name.trim(), [byEmail ? 'phone' : 'email']: v[key].trim(), pay: v.acct_pay });
         const now = store.profile();
         $('#profile .ava').innerHTML = SP.avatar(now);
         $('#profile .acct-who strong').textContent = now.name;
@@ -146,14 +148,19 @@
       $('[data-edit="' + id + '"]').focus();
       SP.toast('Address saved');
     });
-    $('#acct-out').addEventListener('click', () => { store.customerLogout(); location.replace('login.html'); });
     // Back must not restore a signed-out account page from the browser's cache.
     window.addEventListener('pageshow', e => { if (e.persisted && !store.state.customer) location.reload(); });
     $('.acct-sections').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
       const d = b.dataset;
-      if (d.edit) editAddress(d.edit);
+      if (b.id === 'acct-out') { store.customerLogout(); location.replace('login.html'); }
+      else if (b.id === 'acct-delete') {
+        if (!confirm('Delete your profile and saved addresses, and sign out? Orders already placed keep the name and address on them. This cannot be undone.')) return;
+        store.deleteCustomer();
+        try { sessionStorage.removeItem('stedman.checkout'); } catch (err) {}
+        location.replace('login.html');
+      } else if (d.edit) editAddress(d.edit);
       else if (d.delete) {
         if (!confirm('Delete this address?')) return;
         store.removeAddress(d.delete);

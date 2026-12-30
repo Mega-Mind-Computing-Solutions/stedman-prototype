@@ -192,6 +192,9 @@
     });
   };
 
+  // Also the choices for the preferred payment method on My account.
+  SP.retailMethods = [['UPI', 'Pay from any UPI app'], ['Card', 'Card details are not collected in this prototype'], ['Net banking', 'No bank is chosen and no login details are collected in this prototype'], ['Wallet', 'No wallet details are collected in this prototype'], ['Cash on delivery', 'Pay when the order arrives']];
+
   SP.pages.payment = () => {
     const root = $('#payment');
     if (!store.count()) { root.innerHTML = emptyCart(); return; }
@@ -200,9 +203,10 @@
     const b = draft.buyer;
     const methods = trade()
       ? [['NEFT / RTGS', 'Bank details are sent with the order confirmation'], ['30-day trade credit', 'Subject to approval of your credit limit'], ['UPI', 'Pay from any UPI app']]
-      : [['UPI', 'Pay from any UPI app'], ['Card', 'Card details are not collected in this prototype'], ['Net banking', 'No bank is chosen and no login details are collected in this prototype'], ['Wallet', 'No wallet details are collected in this prototype'], ['Cash on delivery', 'Pay when the order arrives']];
+      : SP.retailMethods;
+    const preferred = !trade() && (store.profile() || {}).pay;
     root.innerHTML = steps(2) + '<div class="two-col"><form id="pay" class="card stack" novalidate><h2>Payment</h2><div class="alert warn">No payment is taken. This step records your choice only.</div><fieldset class="stack"><legend>Payment method</legend>' +
-      methods.map(([name, note]) => '<label class="option"><input type="radio" name="method" value="' + name + '"><span>' + name + '<br><span class="small muted">' + note + '</span></span></label>').join('') +
+      methods.map(([name, note]) => '<label class="option"><input type="radio" name="method" value="' + name + '"' + (name === preferred ? ' checked' : '') + '><span>' + name + '<br><span class="small muted">' + note + '</span></span></label>').join('') +
       '</fieldset><button class="btn" type="submit" id="place"></button></form><aside class="card stack"><h2 style="font-size:1.1rem">Deliver to</h2><p>' + esc(b.name || b.contact) + '<br>' + esc(b.street) + '<br>' + esc(b.city) + ' ' + esc(b.pin) + '<br>' + esc(b.phone) + '</p><a class="btn ghost" href="checkout.html">Change</a><div id="pay-summary"></div></aside></div>';
     let placed = false;
     const total = () => {
