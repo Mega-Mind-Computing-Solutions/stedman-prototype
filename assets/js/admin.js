@@ -600,7 +600,7 @@
     if (!role()) {
       document.title = 'Staff sign-in · Stedman admin';
       root.innerHTML = '<div class="adm-signin"><div class="adm-signin-card"><div class="adm-signin-brand on-navy"><div class="adm-brand">' + brand + '</div><p>Products, stock, orders, customers, coupons, reviews and search settings for the online shop.</p>' + badge('Prototype', 'warn') + '</div>' +
-        '<form data-form="signin" class="stack"><h1>Staff sign-in</h1><p class="alert warn small">Demonstration only. There is no password and no real security: choose a role to see what it can open. Changes stay in this browser.</p><fieldset class="stack"><legend>Role</legend>' +
+        '<form data-form="signin" class="stack"><b class="ava adm-face" aria-hidden="true">' + SP.avatar(null) + '</b><h1>Staff sign-in</h1><p class="alert warn small">Demonstration only. There is no password and no real security: choose a role to see what it can open. Changes stay in this browser.</p><fieldset class="stack"><legend>Role</legend>' +
         Object.entries(ROLES).map(([k, r], i) => '<label class="option"><input type="radio" name="role" value="' + k + '"' + (i ? '' : ' checked') + '><span>' + r.name + '<br><span class="small muted">' + r.note + '</span></span>' + icon(ROLE_ICON[k]) + '</label>').join('') +
         '</fieldset><button class="btn block">Enter the demo admin' + icon('arrow') + '</button><a class="btn ghost" href="index.html">Back to the shop</a></form></div></div>';
       return;
@@ -616,7 +616,8 @@
     const waiting = { orders: orders.filter(o => OPEN.includes(o.status)).length, reviews: shop.data.reviews.filter(r => r.status === 'pending').length, stock: SP.allProducts.filter(p => p.stock < LOW_STOCK).length };
     const item = k => '<li><a href="' + esc(hrefTo(k)) + '"' + (k === parent ? ' aria-current="page"' : '') + ' title="' + SCREENS[k] + '">' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
     const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<p>' + name + '</p><ul>' + keys.filter(can).map(item).join('') + '</ul>' : '')).join('') + '</nav>';
-    const who = '<div class="adm-who">' + icon(ROLE_ICON[role()]) + '<span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></div>';
+    const face = SP.avatar({ name: ROLES[role()].name, id: '' });
+    const who = '<div class="adm-who"><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></div>';
     const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
     if (known && !id) lastQuery[screen] = query.toString();
     const looks = '<button type="button" class="icon-btn" data-act="theme" aria-pressed="' + isDark() + '" aria-label="Dark mode" title="Dark mode">' + icon('moon') + '</button>' +
@@ -627,7 +628,7 @@
       '<div class="adm-main"><div class="adm-top no-print"><a class="adm-brand" href="#dashboard" aria-label="Stedman staff admin, dashboard"><img src="assets/img/stedman-s.png" alt="" width="46" height="32"></a>' +
       '<button type="button" class="icon-btn adm-rail-btn" data-act="rail" aria-expanded="' + !railed() + '" aria-label="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar" title="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar">' + PANEL + '</button>' +
       '<nav class="adm-crumb" aria-label="Breadcrumb"><ol><li>' + group + '</li>' + (page.title && known ? '<li><a href="#' + parent + '">' + SCREENS[parent] + '</a></li>' : '') + '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
-      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><span class="adm-wide">' + button('signout', '', icon('logout') + 'Sign out') + '</span></div>' +
+      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><span class="adm-wide">' + button('signout', '', icon('logout') + 'Sign out') + '</span><b class="ava" role="img" aria-label="Signed in as ' + ROLES[role()].name + '" title="' + ROLES[role()].name + '">' + face + '</b></div>' +
       '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="' + esc(hrefTo(page.back[0])) + '">' + icon('back') + page.back[1] + '</a>' : '') +
       '<div class="adm-head"><div><h1 tabindex="-1">' + esc(title) + '</h1>' + (page.sub ? '<p class="adm-sub muted">' + page.sub + '</p>' : '') + '</div>' + (page.actions ? '<div class="row no-print">' + page.actions + '</div>' : '') + '</div>' + body + '</div></div>' +
       '<nav class="bottom-nav adm-tabs no-print" aria-label="Quick links">' + tabs.map(k => '<a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + SCREENS[k] + '</a>').join('') +

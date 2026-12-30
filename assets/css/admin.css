@@ -248,3 +248,5 @@ body[data-layout=admin] .adm-undo .btn.ghost{color:#a9e3cd}body[data-layout=admi
   #admin .card{box-shadow:none;margin-bottom:var(--s4)}
   body.print-invoice #label,body.print-label #invoice{display:none!important}
 }
+/* Round staff avatar. */
+.adm-signin .adm-face{width:64px;height:64px;align-self:center}.adm-signin .adm-face svg{width:30px;height:30px}
