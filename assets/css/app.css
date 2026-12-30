@@ -309,3 +309,5 @@ header.site .account[data-customer]{white-space:nowrap}
 @media(min-width:360px) and (max-width:413px){header.site .bar{gap:0}header.site .brand{gap:4px}}
 /* Smallest phones: four header buttons leave less room for the name. */
 @media(max-width:359px){header.site .bar{gap:0}header.site .brand{margin-right:auto;gap:4px}header.site .brand .mark{width:30px;height:auto}header.site .brand small{display:none}header.site .brand{font-size:1rem}header.site .icon-btn,header.site .account[data-customer]{min-width:40px;width:40px;padding:0;justify-content:center}}
+/* The logo link is a full touch target. */
+header.site .brand{min-height:44px}
