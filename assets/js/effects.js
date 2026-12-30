@@ -9,7 +9,7 @@
       const dark = root.dataset.theme === 'dark';
       buttons.forEach(b => b.setAttribute('aria-pressed', String(dark)));
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.content = dark ? '#0b1418' : '#0b2f3f';
+      if (meta) meta.content = dark ? '#0a111f' : '#0b2545';
     };
     const set = name => {
       root.dataset.theme = name;
@@ -31,18 +31,6 @@
     paint();
   }
 
-  function progress() {
-    document.body.insertAdjacentHTML('beforeend', '<div class="progress no-print" aria-hidden="true"></div>');
-    const bar = document.body.lastElementChild;
-    const draw = () => {
-      const room = root.scrollHeight - root.clientHeight;
-      bar.style.scale = (room > 0 ? Math.min(1, scrollY / room) : 0) + ' 1';
-    };
-    addEventListener('scroll', draw, { passive: true });
-    addEventListener('resize', draw);
-    draw();
-  }
-
   function avatars() {
     const box = document.querySelector('#home-avatars');
     const listed = SP.products.filter(p => p.img);
@@ -53,36 +41,5 @@
     box.hidden = false;
   }
 
-  function marquee() {
-    const button = document.querySelector('.marquee-pause');
-    if (!button) return;
-    button.addEventListener('click', () => {
-      const paused = button.closest('.markets').classList.toggle('paused');
-      button.textContent = paused ? 'Play' : 'Pause';
-    });
-  }
-
-  function pointer() {
-    const tiles = document.querySelectorAll('.bento .feature');
-    if (!tiles.length || !media('(hover: hover) and (pointer: fine)') || media('(prefers-reduced-motion: reduce)')) return;
-    document.body.insertAdjacentHTML('beforeend', '<div class="pointer no-print" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 3l16 7-7 2-3 7z"/></svg><span></span></div>');
-    const dot = document.body.lastElementChild, label = dot.querySelector('span');
-    tiles.forEach(tile => {
-      const link = tile.querySelector('a.btn');
-      if (!link) return;
-      tile.classList.add('pointing');
-      tile.addEventListener('pointermove', e => {
-        const over = e.target.closest('a');
-        dot.classList.toggle('on', !over);
-        label.textContent = link.textContent.trim();
-        dot.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px)';
-      });
-      tile.addEventListener('pointerleave', () => dot.classList.remove('on'));
-      // The label says "Shop", so a click anywhere on the tile goes there.
-      tile.addEventListener('click', e => { if (!e.target.closest('a')) link.click(); });
-    });
-    addEventListener('scroll', () => dot.classList.remove('on'), { passive: true });
-  }
-
-  SP.effects = () => { theme(); progress(); avatars(); marquee(); pointer(); };
+  SP.effects = () => { theme(); avatars(); };
 })();

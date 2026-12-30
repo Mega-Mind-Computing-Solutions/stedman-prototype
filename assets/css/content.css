@@ -19,3 +19,17 @@
 @media(max-width:899px){body[data-page=product] .chat{bottom:calc(var(--bottom) + 84px + env(safe-area-inset-bottom))}}
 .chat.aside:not(:focus-visible),body:has(#toast:not(:empty)) .chat{visibility:hidden}
 @media(max-width:479px){.doc dl.facts-list{grid-template-columns:1fr;gap:var(--s1)}.doc .facts-list dd{margin-bottom:var(--s2)}}
+
+/* Home: figures, capability cards, markets. */
+.stats{border-block:1px solid var(--line);background:var(--subtle);padding:var(--s5) 0}.stats dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4);margin:0 0 var(--s2)}@media(min-width:768px){.stats dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stats dl div{display:flex;flex-direction:column-reverse;border-left:3px solid var(--accent);padding-left:var(--s3)}.stats dt{color:var(--muted);font-size:.82rem}.stats dd{margin:0;font:800 1.6rem var(--display);color:var(--navy)}.stats p{margin:0}
+.bento>.full{grid-column:1/-1}
+.cap-grid{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin:var(--s4) 0 0}.cap-grid.five{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}.cap-grid h3{margin:var(--s3) 0 var(--s1)}.cap-grid p{margin:0;font-size:.9rem}
+.ic{display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-sm);background:var(--accent-tint);color:var(--accent)}.ic .icon{width:22px;height:22px}.ic.big{width:72px;height:72px;flex:none}.ic.big .icon{width:34px;height:34px}
+.feature-row{display:flex;gap:var(--s5);align-items:flex-start;flex-wrap:wrap}.feature-row>div{flex:1;min-width:min(100%,280px)}
+.market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--s2);margin:0}.market-grid li{border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--s2) var(--s3);font-size:.88rem;font-weight:600;color:var(--navy);background:var(--surface)}
+.media-card{margin:0}.media-card img{width:100%;max-height:340px;object-fit:cover;border-radius:var(--r-lg)}.media-card figcaption{font-size:.75rem;color:var(--muted);margin-top:var(--s2)}
+.doc.wide-doc{max-width:1040px}.wide-doc .journey li.plain::before{content:none}
+.info-grid{margin:0}.info-grid h2{font-size:1.05rem;margin:var(--s3) 0 var(--s1)}.info-grid p{margin:0;font-size:.92rem;overflow-wrap:anywhere}
+.req{color:var(--danger);font-weight:700}
+@media(min-width:900px){.bento>.tile-box.half:last-child{grid-column:1/-1}}

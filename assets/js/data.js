@@ -14,8 +14,8 @@
 
   // 5% is a placeholder (medicines, from 22 September 2025); an accountant must set the rate for each product.
   SP.rules = { gstRate: 0.05, freeDeliveryOver: 999 };
-  // Trade account features are optional and off by default.
-  try { SP.rules.trade = root.localStorage.getItem('stedman.trade') === 'on'; } catch (e) { SP.rules.trade = false; }
+  // Trade account features are on; storing 'off' under stedman.trade hides them.
+  try { SP.rules.trade = root.localStorage.getItem('stedman.trade') !== 'off'; } catch (e) { SP.rules.trade = true; }
   if (root.document) root.document.documentElement.classList.toggle('trade', SP.rules.trade);
 
   SP.segments = [

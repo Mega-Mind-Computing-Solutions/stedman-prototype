@@ -31,8 +31,13 @@
     });
   }
 
-  SP.pages.contact = () => form($('#contact-form'), ['ct_name', 'ct_message'],
-    '<strong>Your enquiry was not sent.</strong> The details are filled in correctly, but this prototype sends and saves nothing. To reach Stedman, write to ' + esc(SP.company.email) + ' or call ' + esc(SP.company.phone) + '.');
+  SP.pages.contact = () => {
+    const el = $('#contact-form'), p = SP.product(SP.param('p'));
+    if (SP.param('subject') === 'trade') el.elements.ct_subject.value = 'Trade or distribution';
+    if (p) el.elements.ct_message.value = 'Trade enquiry about ' + p.name + '.';
+    form(el, ['ct_name', 'ct_message'],
+      '<strong>Your enquiry was not sent.</strong> The details are filled in correctly, but this prototype sends and saves nothing. To reach Stedman, write to ' + esc(SP.company.email) + ' or call ' + esc(SP.company.phone) + '.');
+  };
 
   SP.pages['side-effects'] = () => {
     const select = $('#side-form').elements.se_product;

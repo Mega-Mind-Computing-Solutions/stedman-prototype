@@ -5,3 +5,8 @@
 .address{min-width:0;overflow-wrap:anywhere}
 a.signin{display:inline-block;padding:10px 4px;font-weight:600}
 #refund{margin-bottom:var(--s4)}
+
+.journey{counter-reset:j;display:grid;gap:var(--s3);grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));padding:0;margin:0 0 var(--s6)}
+.journey li{counter-increment:j;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--r);padding:var(--s4);background:var(--surface)}
+.journey li::before{content:"Step " counter(j);font-size:.75rem;font-weight:700;color:var(--accent)}
+.order-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin:0 0 var(--s3)}.order-stats dt{font-size:.8rem;color:var(--muted)}.order-stats dd{margin:0;font:800 1.5rem var(--display);color:var(--navy)}

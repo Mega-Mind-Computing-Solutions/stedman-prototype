@@ -47,7 +47,8 @@
     eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>'
   };
   SP.icon = name => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICONS[name] || '') + '</svg>';
-  SP.icons = el => $$('[data-icon]', el).forEach(n => { n.outerHTML = SP.icon(n.dataset.icon); });
+  // An .ic element is a tinted tile, so the icon goes inside it; anything else is replaced.
+  SP.icons = el => $$('[data-icon]', el).forEach(n => { if (!n.classList.contains('ic')) { n.outerHTML = SP.icon(n.dataset.icon); return; } n.innerHTML = SP.icon(n.dataset.icon); delete n.dataset.icon; });
 
   let toastTimer;
   SP.toast = (text, link) => {
@@ -89,6 +90,17 @@
   // Said once above each list of cards, since the photos are not of the actual packs.
   SP.repNote = '<p class="rep-note">Representative images</p>';
 
+  // Strength is shown only for a single ingredient with a figure. With several, a bare number would not
+  // say which ingredient it belongs to, so the reader is sent to the composition.
+  const FIGURE = /\d[\d.,]*\s*(?:%(?:\s*[wv]\/[wv])?|(?:IU|mg|mcg)(?:\s*\/\s*[\d.]*\s*ml)?)/i;
+  SP.strength = p => {
+    const list = p.ingredients || [];
+    if (list.length === 1) return (FIGURE.exec(list[0]) || [null])[0];
+    return list.some(i => FIGURE.test(i)) ? 'See composition' : null;
+  };
+  SP.enquiryUrl = p => 'contact.html?subject=trade&p=' + p.id;
+  const spec = (term, value) => '<div><dt>' + term + '</dt><dd' + (value ? ' title="' + esc(value) + '">' + esc(value) : ' class="none">Not provided') + '</dd></div>';
+
   SP.card = p => {
     const packs = store.packsFor(p), k = packs[0], trade = store.mode() === 'trade';
     const saved = store.state.saved.includes(p.id), out = SP.shop.stock(p.id) < 1;
@@ -101,14 +113,15 @@
       '<button type="button" class="card-btn look" data-quick="' + p.id + '" aria-haspopup="dialog" aria-label="Quick view of ' + esc(p.name) + '">' + SP.icon('eye') + 'Quick view</button></div>' +
       '<div class="pc-body">' + '<div class="pc-meta"><span class="pc-cat">' + esc(p.segment ? SP.segmentName(p.segment) : p.form) + '</span>' + ratingFor(p) + '</div>' +
       '<h3><a href="' + SP.productUrl(p) + '" title="' + esc(p.name) + '">' + esc(p.name) + '</a></h3>' +
-      '<p class="pc-sub">' + esc(p.ingredients ? p.ingredients.join(', ') : p.form) + '</p>' +
+      '<p class="pc-brand">' + (p.brand ? 'Brand: ' + esc(p.brand) : 'Brand not provided') + '</p>' +
+      '<dl class="pc-specs">' + spec('Composition', p.ingredients && p.ingredients.join(', ')) + spec('Strength', SP.strength(p)) + spec('Form', p.form) + '</dl>' +
       (packs.length > 1 ? '<div class="pc-packs" role="group" aria-label="Pack size for ' + esc(p.name) + '">' + packs.map((x, i) =>
         '<button type="button" data-cardpack="' + esc(x.id) + '" data-product="' + p.id + '" aria-pressed="' + !i + '" title="' + esc(x.label) + '">' + esc(names[i]) + '</button>').join('') + '</div>' : '') +
       // Products without a trade case pack (JusDee so far) cannot be ordered from a trade account.
       '<div class="foot-row">' + (!k ? '<span class="small muted">' + (trade ? 'No case pack listed' : 'Not available') + '</span>'
         : '<span class="pc-unit">' + esc(cardUnit(k)) + '</span><div class="pc-price" aria-live="polite">' + cardPrice(k) + '</div>' + (out ? '<span class="badge warn">Out of stock</span>'
           : '<button type="button" class="btn" data-add="' + p.id + '" data-pack="' + k.id + '" aria-label="Add ' + esc(p.name) + ', ' + esc(k.label) + ' to cart">' + SP.icon('plus') + 'Add</button>')) +
-      '</div></div></article>';
+      '</div><div class="pc-links"><a href="' + SP.productUrl(p) + '">View details<span class="sr-only"> of ' + esc(p.name) + '</span></a><a data-trade href="' + SP.enquiryUrl(p) + '">Trade enquiry<span class="sr-only"> for ' + esc(p.name) + '</span></a></div></div></article>';
   };
 
   // Choosing a pack on a card changes its price and what "Add to cart" adds.

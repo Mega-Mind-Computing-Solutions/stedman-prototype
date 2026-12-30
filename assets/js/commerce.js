@@ -72,25 +72,31 @@
     const draw = () => {
       const account = store.state.trade;
       if (!account) {
-        root.innerHTML = '<div class="two-col"><form id="apply" class="card stack" novalidate><h2>Apply for a trade account</h2><p class="muted small">For pharmacies, clinics, hospitals and distributors. In this prototype the details stay in this browser and nothing is verified. Do not enter real licence numbers.</p><div class="fields">' +
+        const who = [['pharmacy', 'building', 'Pharmacy', 'Retail pharmacies and chemists'], ['distributor', 'box', 'Distributor', 'Stockists and wholesale distributors'], ['clinic', 'hospital', 'Clinic or hospital', 'Clinics, nursing homes and hospitals']];
+        root.innerHTML = '<p class="lead">Case packs, trade prices and GST invoices after your drug licence and GSTIN are checked.</p>' +
+          '<ul class="cap-grid">' + [['box', 'Case packs and saved kits'], ['check', 'Bulk ordering in one table'], ['print', 'Invoices and one-click reorder']].map(([i, t]) => '<li class="card"><span class="ic">' + SP.icon(i) + '</span><h3>' + t + '</h3></li>').join('') + '</ul>' +
+          '<section class="band"><h2>Who it is for</h2><ul class="cap-grid">' + who.map(([, i, t, n]) => '<li class="card"><span class="ic">' + SP.icon(i) + '</span><h3>' + t + '</h3><p class="muted">' + n + '</p></li>').join('') + '</ul></section>' +
+          '<section><h2>How registration works</h2><ol class="journey">' + [['Choose your account type', 'Pharmacy, distributor, clinic or hospital.'], ['Send business details', 'GSTIN and drug licence number.'], ['Verification', 'Licence and GSTIN are checked. Simulated here.'], ['Order at trade prices', 'Case packs and GST invoices.']].map(([t, n]) => '<li><strong>' + t + '</strong><span class="small muted">' + n + '</span></li>').join('') + '</ol></section>' +
+          '<div class="two-col"><form id="apply" class="card stack" novalidate><h2>Apply for a trade account</h2><p class="muted small">For pharmacies, clinics, hospitals and distributors. In this prototype the details stay in this browser and nothing is verified. Do not enter real licence numbers.</p><fieldset class="stack"><legend>Account type</legend>' + who.map(([v, , t], i) => '<label class="option"><input type="radio" name="type" value="' + v + '"' + (i ? '' : ' checked') + '><span>' + t + '</span></label>').join('') + '</fieldset><div class="fields">' +
           field('name', 'Business name', '', 'autocomplete="organization"', true) + field('gstin', 'GSTIN', '', 'autocapitalize="characters" maxlength="15"') + field('licence', 'Drug licence number (Form 20B / 21B)', '') + field('phone', 'Mobile number', '', 'type="tel" autocomplete="tel"') + field('email', 'Email (optional)', '', 'type="email" autocomplete="email"') +
-          '</div><button class="btn" type="submit">Submit application</button></form>' +
+          '</div><label>Drug licence or GST certificate (optional, demo)<input type="file" id="doc" accept=".pdf,.jpg,.jpeg,.png"></label><p class="small muted" id="doc-note" role="status" style="margin:0">The file stays on your device: it is not read, uploaded or saved.</p><button class="btn" type="submit">Submit application</button></form>' +
           '<aside class="stack"><div class="card stack"><h2 style="font-size:1.1rem">Already approved?</h2><p class="muted small">Try the trade experience with a fictional account.</p><button type="button" class="btn secondary block" id="demo">Log in as demo pharmacy</button></div>' +
           '<div class="card"><h2 style="font-size:1.1rem">Retail or trade?</h2><dl class="facts-list small"><dt>Retail</dt><dd>MRP, single packs, personal delivery</dd><dt>Trade</dt><dd>PTR excl. GST, case packs, minimum quantities, GST invoice, NEFT or credit</dd></dl></div></aside></div>';
+        $('#doc').addEventListener('change', e => { const f = e.target.files[0]; $('#doc-note').textContent = f ? 'Selected: ' + f.name + '. It is not read, uploaded or saved.' : 'No file selected.'; });
         $('#demo').addEventListener('click', () => { store.demoLogin(); draw(); SP.toast('Signed in to the demo trade account'); });
         $('#apply').addEventListener('submit', e => {
           e.preventDefault();
           const f = e.target;
           if (!SP.check(f, ['name', 'gstin', 'licence', 'phone', 'email'])) return;
           const v = SP.values(f);
-          store.apply({ name: v.name.trim(), gstin: v.gstin.trim().toUpperCase(), licence: v.licence.trim(), phone: v.phone.trim(), email: v.email.trim() });
+          store.apply({ name: v.name.trim(), gstin: v.gstin.trim().toUpperCase(), licence: v.licence.trim(), phone: v.phone.trim(), email: v.email.trim(), type: v.type });
           draw(); $('#main').focus();
         });
         return;
       }
       const details = '<dl class="facts-list"><dt>Business</dt><dd>' + esc(account.name) + '</dd><dt>GSTIN</dt><dd>' + esc(account.gstin) + '</dd><dt>Drug licence</dt><dd>' + esc(account.licence) + '</dd><dt>Mobile</dt><dd>' + esc(account.phone) + '</dd></dl>';
       if (account.status !== 'approved') {
-        root.innerHTML = '<div class="card stack" style="max-width:640px"><span class="badge warn">Pending verification</span><h2>Application received</h2><p>Trade prices appear after your drug licence and GSTIN are verified. Until then you can shop at MRP.</p>' + details +
+        root.innerHTML = '<div class="card stack" style="max-width:640px"><span class="badge warn">Pending verification</span><h2>Application received</h2><ol class="timeline" aria-label="Application status (demonstration)"><li class="done">Submitted</li><li class="done">Verification <span class="small muted">(current, simulated)</span></li><li>Approved<span class="sr-only"> (not yet)</span></li></ol><p>Trade prices appear after your drug licence and GSTIN are verified. Until then you can shop at MRP.</p>' + details +
           '<div class="alert warn"><strong>Demonstration only.</strong> No one receives this application. Use the button below to see the approved experience.</div>' +
           '<div class="row"><button type="button" class="btn" id="approve">Simulate approval (demo)</button><button type="button" class="btn secondary" id="out">Withdraw application</button></div></div>';
         $('#approve').addEventListener('click', () => { store.approve(); draw(); $('#main').focus(); });
@@ -278,6 +284,22 @@
     SP.toast(notes.join(' '), r.added ? { href: 'cart.html', label: 'View cart' } : null);
   };
 
+  // Made-up orders shown, clearly labelled, when this account has none. They are never saved.
+  const DEMO_ORDERS = [['DEMO-1003', 'Received', '28 Dec 2026', [['drez-10-solution', '100ml', 2]]], ['DEMO-1002', 'In transit', '22 Dec 2026', [['jusdee-400-drops', 'unit', 1], ['drez-10-ointment', 'unit', 3]]], ['DEMO-1001', 'Delivered', '10 Dec 2026', [['jusdee-1000-tablets', 'unit', 2]]]];
+  const demoOrders = () => DEMO_ORDERS.map(([id, status, date, items]) => {
+    const lines = items.map(([p, k, qty]) => { const prod = SP.product(p), pk = prod && prod.packs.find(x => x.id === k); return pk && { productId: p, name: prod.name, packLabel: pk.label, qty, unit: pk.mrp }; }).filter(Boolean);
+    return { id, status, date, lines, sample: true, total: lines.reduce((s, l) => s + l.unit * l.qty, 0) };
+  }).filter(o => o.lines.length);
+  const summaryCards = all => '<dl class="order-stats">' + [['Orders', all.length], ['Open', all.filter(o => !['Delivered', 'Cancelled', 'Refunded'].includes(o.status)).length], ['Delivered', all.filter(o => o.status === 'Delivered').length]].map(([t, v]) => '<div class="card"><dt>' + t + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>';
+  function orderModal(o) {
+    let box = $('#order-dialog');
+    if (!box) { document.body.insertAdjacentHTML('beforeend', '<dialog id="order-dialog" aria-labelledby="od-title"></dialog>'); box = $('#order-dialog'); }
+    box.innerHTML = '<div class="head"><h2 id="od-title">Order #' + esc(o.id) + '</h2><button type="button" class="icon-btn" data-close aria-label="Close order details">' + SP.icon('close') + '</button></div><div class="body stack"><div class="row">' + statusBadge(o) + '<span class="small muted">' + esc(o.date) + '</span></div>' +
+      (o.sample ? '<p class="alert warn small">Sample data. No real order exists or is being processed.</p>' : '') + orderItems(o.lines) + '<div class="sum total"><span>Total</span><span>' + money(o.total) + '</span></div><h3>Progress</h3>' + timeline(o) +
+      (store.order(o.id) ? '<a class="btn" href="order.html?id=' + o.id + '">Full order and invoice</a>' : '') + '</div>';
+    box.showModal();
+  }
+
   SP.pages.orders = () => {
     let status = 'All', query = '';
     const list = $('#order-list');
@@ -286,7 +308,10 @@
       const all = store.orders();
       const hits = all.filter(o => (status === 'All' || o.status === status) && (o.id + ' ' + o.lines.map(l => l.name).join(' ')).toLowerCase().includes(query));
       $('#order-count').textContent = hits.length + ' order' + (hits.length === 1 ? '' : 's');
-      list.innerHTML = hits.map(o => '<article class="card stack"><div class="row between"><div><h3 style="margin:0">Order #' + esc(o.id) + '</h3><span class="small muted">' + esc(o.date) + '</span></div><div class="row">' + statusBadge(o) + '</div></div><p class="small" style="margin:0">' + o.lines.map(l => l.qty + ' × ' + esc(l.name)).join(', ') + '</p>' + (o.mode === 'trade' ? '' : '<p class="small muted" style="margin:0">Delivery: ' + deliveryText(o) + (o.discount ? ' · Coupon ' + esc(o.coupon || '') + ' −' + money(o.discount) : '') + '</p>') + '<div class="row between"><strong>' + money(o.total) + '</strong><div class="row"><a class="btn secondary" href="order.html?id=' + o.id + '">View<span class="sr-only"> order ' + esc(o.id) + '</span></a><button type="button" class="btn" data-reorder="' + o.id + '">Reorder<span class="sr-only"> ' + esc(o.id) + '</span></button></div></div></article>').join('') ||
+      $('#order-stats').innerHTML = all.length ? summaryCards(all) : '';
+      const demo = all.length ? [] : demoOrders();
+      $('#order-samples').innerHTML = demo.length ? '<h2>Sample orders</h2><p class="alert warn small">Made-up examples to show the layout. No order was placed or is being processed.</p>' + summaryCards(demo) + '<div class="stack">' + demo.map(o => '<article class="card stack"><div class="row between"><div><h3 style="margin:0">Order #' + o.id + '</h3><span class="small muted">' + o.date + '</span></div><div class="row">' + statusBadge(o) + '</div></div><p class="small" style="margin:0">' + o.lines.map(l => l.qty + ' × ' + esc(l.name)).join(', ') + '</p><div class="row between"><strong>' + money(o.total) + '</strong><button type="button" class="btn secondary" data-peek="' + o.id + '">Order details<span class="sr-only"> ' + o.id + '</span></button></div></article>').join('') + '</div>' : '';
+      list.innerHTML = hits.map(o => '<article class="card stack"><div class="row between"><div><h3 style="margin:0">Order #' + esc(o.id) + '</h3><span class="small muted">' + esc(o.date) + '</span></div><div class="row">' + statusBadge(o) + '</div></div><p class="small" style="margin:0">' + o.lines.map(l => l.qty + ' × ' + esc(l.name)).join(', ') + '</p>' + (o.mode === 'trade' ? '' : '<p class="small muted" style="margin:0">Delivery: ' + deliveryText(o) + (o.discount ? ' · Coupon ' + esc(o.coupon || '') + ' −' + money(o.discount) : '') + '</p>') + '<div class="row between"><strong>' + money(o.total) + '</strong><div class="row"><button type="button" class="btn ghost" data-peek="' + o.id + '">Quick look<span class="sr-only"> ' + esc(o.id) + '</span></button><a class="btn secondary" href="order.html?id=' + o.id + '">View<span class="sr-only"> order ' + esc(o.id) + '</span></a><button type="button" class="btn" data-reorder="' + o.id + '">Reorder<span class="sr-only"> ' + esc(o.id) + '</span></button></div></div></article>').join('') ||
         (all.length ? SP.empty('search', 'No orders match', 'Change the search or the status filter.') : SP.empty('box', 'No orders yet', 'Orders you place in this browser appear here.', '<a class="btn" href="products.html">Browse products</a>'));
       $$('[data-status]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.status === status)); b.className = 'btn ' + (b.dataset.status === status ? '' : 'secondary'); });
     };
@@ -296,6 +321,7 @@
       if (!b) return;
       if (b.dataset.status) { status = b.dataset.status; draw(); }
       if (b.dataset.reorder) reorder(b.dataset.reorder);
+      if (b.dataset.peek) { const o = store.order(b.dataset.peek) || demoOrders().find(x => x.id === b.dataset.peek); if (o) orderModal(o); }
     });
     $('#kits').innerHTML = trade() ? '<h2>Saved kits</h2>' + kitList() : '';
     const saved = store.state.saved.map(SP.product).filter(Boolean);

@@ -9,3 +9,4 @@
 #profile input[readonly]{background:var(--subtle)}
 .acct-who{display:flex;align-items:center;gap:var(--s3);min-width:0}.acct-who strong{overflow-wrap:anywhere;min-width:0}.acct-who .ava{width:64px;height:64px;font-size:1.3rem}.acct-who .ava svg{width:30px;height:30px}
 .acct-code{font-size:1.5rem;letter-spacing:.2em}
+.reveal-row{display:flex;gap:var(--s2);align-items:center;margin-top:4px}.reveal-row input{margin:0;min-width:0}.reveal-row .btn{flex:none}.login-card .check{min-height:44px}

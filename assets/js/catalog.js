@@ -252,7 +252,8 @@
       '<div class="pdp"><div><div class="gallery" id="gallery"></div></div>' +
       '<div class="stack"><div class="row">' + (p.form ? '<span class="badge">' + esc(p.form) + '</span>' : '') + '<span class="badge" id="stock" role="status"></span>' + (p.offer ? '<span class="badge ok">' + esc(p.offer) + '</span>' : '') + '</div>' +
       '<h1>' + esc(p.name) + '</h1>' + (p.desc ? '<p class="muted">' + esc(p.desc) + '</p>' : '') +
-      (p.ingredients ? '<p><strong>Active ingredients:</strong> ' + esc(p.ingredients.join(', ')) + '</p>' : '') +
+      '<dl class="spec-table">' + fact('Brand', p.brand) + fact('Composition', p.ingredients && p.ingredients.join(', ')) + fact('Strength', SP.strength(p)) + fact('Dosage form', p.form) + fact('Pack size', packs.map(k => k.label).join(' · ')) + '</dl>' +
+      '<a class="btn secondary" data-trade href="' + SP.enquiryUrl(p) + '">Trade enquiry</a>' +
       '<section class="card stack" aria-label="Price and order"><fieldset class="stack"><legend>Pack size</legend>' + packs.map((k, i) =>
         '<label class="option"><input type="radio" name="pack" value="' + k.id + '"' + (i ? '' : ' checked') + '><span style="flex:1">' + esc(k.label) + (store.minQty(k) > 1 ? '<br><span class="small muted">Minimum ' + k.moq + '</span>' : '') + '</span><strong>' + SP.money(store.price(k)) + '</strong></label>').join('') + '</fieldset>' +
       '<p class="small muted">' + (trade ? 'Trade price to retailer (PTR), excluding GST.' : 'MRP, including taxes. <a data-trade href="trade.html">Pharmacy or clinic? Sign in for trade prices.</a>') + '</p>' +

@@ -6,17 +6,17 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Contact and enquiries · Stedman Pharmaceuticals</title>
 <meta name="description" content="Contact details and enquiry form for Stedman Pharmaceuticals, Chennai.">
-<meta name="theme-color" content="#0b2f3f">
+<meta name="theme-color" content="#0b2545">
 <link rel="icon" href="assets/img/stedman-s.png" type="image/png">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('sp-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="assets/css/app.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/catalog.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/commerce.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/account.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/content.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/effects.css?v=20261230115953">
+<link rel="stylesheet" href="assets/css/app.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/catalog.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/commerce.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/account.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/content.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/effects.css?v=20261230130254">
 <link rel="canonical" href="https://mega-mind-computing-solutions.github.io/stedman-prototype/contact.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Stedman Pharmaceuticals">
@@ -44,20 +44,21 @@
 <main id="main" tabindex="-1">
 <div class="wrap load-error"><div class="empty" role="alert"><h2>This page could not load</h2><p class="muted">Check your connection and try again.</p><a class="btn" href="">Reload</a></div></div>
 <noscript><style>.sk{display:none}</style><div class="wrap"><p class="alert warn">This site needs JavaScript to show products and the cart.</p></div></noscript>
-<div class="wrap doc">
+<div class="wrap doc wide-doc">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span>Contact and enquiries</span></nav>
   <h1>Contact and enquiries</h1>
   <div class="stack">
-    <section class="card"><h2>Contact details</h2><dl class="facts-list"><dt>Office</dt><dd>No. 14 A, 3rd Cross Street, Nehru Nagar, Kottivakkam, Chennai &ndash; 600 041, India</dd><dt>Factory</dt><dd>C-4, SIDCO Pharmaceutical Complex, Alathur, Thiruporur 603110, Tamil Nadu</dd><dt>Phone</dt><dd>+91 93459 56556</dd><dt>Email</dt><dd><a href="mailto:contactus@stedmanpharma.com">contactus@stedmanpharma.com</a></dd></dl></section>
+    <ul class="cap-grid info-grid"><li class="card"><span class="ic" data-icon="building"></span><h2>Office</h2><p>No. 14 A, 3rd Cross Street, Nehru Nagar, Kottivakkam, Chennai &ndash; 600 041, India</p></li><li class="card"><span class="ic" data-icon="flask"></span><h2>Factory</h2><p>C-4, SIDCO Pharmaceutical Complex, Alathur, Thiruporur 603110, Tamil Nadu</p></li><li class="card"><span class="ic" data-icon="chat"></span><h2>Phone</h2><p><a href="tel:+919345956556">+91 93459 56556</a></p></li><li class="card"><span class="ic" data-icon="mail"></span><h2>Email</h2><p><a href="mailto:contactus@stedmanpharma.com">contactus@stedmanpharma.com</a></p></li></ul>
     <h2>Send an enquiry</h2>
     <p class="alert warn">Prototype: this form sends nothing.</p>
     <form id="contact-form" class="card stack" novalidate>
+      <p class="small muted" style="margin:0"><span class="req" aria-hidden="true">*</span> Required</p>
       <div class="fields">
         <label class="wide">Subject<select name="ct_subject"><option>Product question</option><option>Trade or distribution</option><option>Export</option><option>Contract manufacturing</option><option>Documents and certificates</option><option>Careers</option><option>Other</option></select></label>
-        <label class="wide">Your name<input name="ct_name" autocomplete="name" maxlength="80"></label>
+        <label class="wide">Your name <span class="req" aria-hidden="true">*</span><input name="ct_name" autocomplete="name" maxlength="80"></label>
         <label>Email<input name="ct_email" type="email" autocomplete="email" maxlength="120"></label>
         <label>Mobile number<input name="ct_phone" type="tel" autocomplete="tel" maxlength="16"></label>
-        <label class="wide">Message<textarea name="ct_message" maxlength="2000"></textarea></label>
+        <label class="wide">Message <span class="req" aria-hidden="true">*</span><textarea name="ct_message" maxlength="2000"></textarea></label>
       </div>
       <p class="small muted">Give an email address or a mobile number.</p>
       <button class="btn" type="submit">Check enquiry</button>
@@ -97,15 +98,15 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="assets/js/data.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/shop.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/store.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/ui.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/catalog.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/commerce.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/account.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/content.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/effects.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/boot.js?v=20261230115953"></script>
+<script defer src="assets/js/data.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/shop.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/store.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/ui.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/catalog.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/commerce.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/account.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/content.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/effects.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/boot.js?v=20261230130254"></script>
 </body>
 </html>

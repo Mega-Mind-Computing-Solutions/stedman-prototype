@@ -1,3 +1,5 @@
 /* Product page warnings and reviews. */
 .lines{white-space:pre-line;overflow-wrap:anywhere;margin:0}
 #review-form h3{margin:0}
+
+.spec-table{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;font-size:.9rem}.spec-table dt,.spec-table dd{margin:0;padding:10px var(--s3);border-top:1px solid var(--line)}.spec-table dt{background:var(--subtle);color:var(--muted);font-weight:600}.spec-table dt:first-of-type,.spec-table dd:first-of-type{border-top:0}

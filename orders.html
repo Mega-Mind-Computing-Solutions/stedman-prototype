@@ -6,17 +6,17 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Your orders · Stedman Pharmaceuticals</title>
 <meta name="description" content="Order history, tracking, invoices and reorder.">
-<meta name="theme-color" content="#0b2f3f">
+<meta name="theme-color" content="#0b2545">
 <link rel="icon" href="assets/img/stedman-s.png" type="image/png">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('sp-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="assets/css/app.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/catalog.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/commerce.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/account.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/content.css?v=20261230115953">
-<link rel="stylesheet" href="assets/css/effects.css?v=20261230115953">
+<link rel="stylesheet" href="assets/css/app.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/catalog.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/commerce.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/account.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/content.css?v=20261230130254">
+<link rel="stylesheet" href="assets/css/effects.css?v=20261230130254">
 <link rel="canonical" href="https://mega-mind-computing-solutions.github.io/stedman-prototype/orders.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Stedman Pharmaceuticals">
@@ -44,7 +44,7 @@
 <main id="main" tabindex="-1">
 <div class="wrap load-error"><div class="empty" role="alert"><h2>This page could not load</h2><p class="muted">Check your connection and try again.</p><a class="btn" href="">Reload</a></div></div>
 <noscript><style>.sk{display:none}</style><div class="wrap"><p class="alert warn">This site needs JavaScript to show products and the cart.</p></div></noscript>
-<div class="wrap" style="padding-bottom:48px"><nav class="crumbs no-print" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">Orders</span></nav><h1>Your orders</h1><div class="stack"><label for="order-search">Search by order number or product</label><input id="order-search" type="search"><div class="row" role="group" aria-label="Filter by status" id="order-filters"></div><p class="small muted" id="order-count" role="status"></p><div class="stack" id="order-list"><div class="sk tall" aria-hidden="true"></div></div></div><section class="band" id="kits"></section><section id="saved"><h2>Saved products</h2><div id="saved-list"></div></section></div>
+<div class="wrap" style="padding-bottom:48px"><nav class="crumbs no-print" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true">/</span><span aria-current="page">Orders</span></nav><h1>Your orders</h1><div class="stack"><label for="order-search">Search by order number or product</label><input id="order-search" type="search"><div class="row" role="group" aria-label="Filter by status" id="order-filters"></div><p class="small muted" id="order-count" role="status"></p><div id="order-stats"></div><div class="stack" id="order-list"><div class="sk tall" aria-hidden="true"></div></div><div id="order-samples" class="stack"></div></div><section class="band" id="kits"></section><section id="saved"><h2>Saved products</h2><div id="saved-list"></div></section></div>
 </main>
 <footer class="no-print">
   <div class="wrap foot">
@@ -76,15 +76,15 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="assets/js/data.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/shop.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/store.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/ui.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/catalog.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/commerce.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/account.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/content.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/effects.js?v=20261230115953" onerror="document.documentElement.classList.add('failed')"></script>
-<script defer src="assets/js/boot.js?v=20261230115953"></script>
+<script defer src="assets/js/data.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/shop.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/store.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/ui.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/catalog.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/commerce.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/account.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/content.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/effects.js?v=20261230130254" onerror="document.documentElement.classList.add('failed')"></script>
+<script defer src="assets/js/boot.js?v=20261230130254"></script>
 </body>
 </html>

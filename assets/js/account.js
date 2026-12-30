@@ -1,6 +1,6 @@
 // Customer sign-in, profile and address book.
 (function () {
-  const SP = window.SP, { $, esc, store, money } = SP;
+  const SP = window.SP, { $, $$, esc, store, money } = SP;
   // ?next= accepts these page names only.
   const PAGES = ['index', 'products', 'product', 'cart', 'checkout', 'orders', 'order', 'account', 'brands', 'needs', 'about', 'quality', 'contact', 'faq', 'side-effects', 'privacy', 'terms', 'returns', 'shipping', 'disclaimer'].map(n => n + '.html');
   const nextPage = () => {
@@ -9,6 +9,8 @@
   };
 
   Object.assign(SP.rulesFor, {
+    acct_login: [/^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$/, 'Enter an email address.'],
+    acct_pass: [/^.{8,}$/, 'Enter at least 8 characters (demo).'],
     acct_name: [/\S.*\S/, 'Enter your name.'],
     acct_contact: [/^((\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|[^@\s]+@[^@\s]+\.[^@\s]+)$/, 'Enter a 10-digit Indian mobile number or an email address.'],
     acct_code: [/^\d{6}$/, 'Enter the 6-digit code.'],
@@ -24,15 +26,60 @@
   SP.pages.login = () => {
     if (store.state.customer) { location.replace(nextPage()); return; }
     const root = $('#login');
-    let join = false, typed = { acct_name: '', acct_contact: '' };
+    let join = false, way = 'password', typed = { acct_name: '', acct_contact: '' };
+    const REMEMBER = 'stedman.remember';
+    const remembered = () => { try { return localStorage.getItem(REMEMBER) || ''; } catch (e) { return ''; } };
+    const toggle = (list, current, attr) => '<div class="row" role="group" aria-label="' + attr[1] + '">' + list.map(([label, v]) => '<button type="button" class="btn' + (v === current ? '' : ' secondary') + '" data-' + attr[0] + '="' + v + '" aria-pressed="' + (v === current) + '">' + label + '</button>').join('') + '</div>';
+
+    // Demonstration only: the password is checked for length and then discarded. It is never stored or compared.
+    function password(focus) {
+      root.innerHTML = '<div class="card stack login-card"><h1 style="font-size:1.8rem;margin:0">Sign in</h1>' + toggle([['Email and password', 'password'], ['Mobile or email code', 'code']], way, ['way', 'Sign-in method']) +
+        '<p class="alert warn small" style="margin:0">Demo only. Do not type a real password: any 8 characters work, and it is not saved or checked.</p>' +
+        '<form class="stack" novalidate>' + field('acct_login', 'Email', remembered(), 'type="email" autocomplete="username" maxlength="80"') +
+        '<label>Password<span class="reveal-row"><input name="acct_pass" type="password" autocomplete="off" maxlength="64"><button type="button" class="btn secondary" data-reveal aria-pressed="false">Show<span class="sr-only"> password</span></button></span></label>' +
+        '<div class="row between"><label class="check"><input type="checkbox" name="remember"' + (remembered() ? ' checked' : '') + '><span>Remember me</span></label><button type="button" class="btn ghost" data-forgot>Forgot password?</button></div>' +
+        '<button type="submit" class="btn block">Sign in (demo)</button></form>' +
+        '<p class="small" style="margin:0">New here? <button type="button" class="btn ghost" data-register>Create an account</button></p></div>';
+      const form = $('form', root);
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!SP.check(form, ['acct_login', 'acct_pass'])) return;
+        const email = contactOf(form.elements.acct_login.value);
+        try { form.elements.remember.checked ? localStorage.setItem(REMEMBER, email) : localStorage.removeItem(REMEMBER); } catch (err) {}
+        form.elements.acct_pass.value = '';
+        store.customerLogin(email);
+        location.replace(nextPage());
+      });
+      $('[data-reveal]', root).addEventListener('click', e => {
+        const input = form.elements.acct_pass, show = input.type === 'password', b = e.currentTarget;
+        input.type = show ? 'text' : 'password';
+        b.setAttribute('aria-pressed', String(show));
+        b.innerHTML = (show ? 'Hide' : 'Show') + '<span class="sr-only"> password</span>';
+      });
+      $('[data-forgot]', root).addEventListener('click', forgot);
+      $('[data-register]', root).addEventListener('click', () => { way = 'code'; join = true; start('[name=acct_name]'); });
+      $$('[data-way]', root).forEach(b => b.addEventListener('click', () => { way = b.dataset.way; way === 'code' ? start('[data-way=code]') : password('[data-way=password]'); }));
+      if (focus) $(focus, root).focus();
+    }
+
+    function forgot() {
+      root.innerHTML = '<div class="card stack"><h1 style="font-size:1.8rem;margin:0">Reset password</h1><p class="muted" style="margin:0">Demonstration only. No email is sent.</p><form class="stack" novalidate>' + field('acct_login', 'Email', '', 'type="email" autocomplete="username"') +
+        '<button type="submit" class="btn block">Send reset link (demo)</button></form><div role="status" id="reset-done"></div><button type="button" class="btn ghost" data-back>Back to sign in</button></div>';
+      const form = $('form', root);
+      form.addEventListener('submit', e => { e.preventDefault(); if (SP.check(form, ['acct_login'])) $('#reset-done').innerHTML = '<p class="alert ok" style="margin:0">Demo: nothing was sent. In a live site a reset link would go to this address.</p>'; });
+      $('[data-back]', root).addEventListener('click', () => password('[data-forgot]'));
+      form.elements.acct_login.focus();
+    }
 
     function start(focus) {
       root.innerHTML = '<div class="card stack"><h1 style="font-size:1.8rem;margin:0">' + (join ? 'Create account' : 'Sign in') + '</h1>' +
+        toggle([['Email and password', 'password'], ['Mobile or email code', 'code']], way, ['way', 'Sign-in method']) +
         '<div class="row" role="group" aria-label="Sign in or create account">' + [['Sign in', false], ['Create account', true]].map(([label, v]) => '<button type="button" class="btn' + (v === join ? '' : ' secondary') + '" data-join="' + v + '" aria-pressed="' + (v === join) + '">' + label + '</button>').join('') + '</div>' +
         '<form class="stack" novalidate>' + (join ? field('acct_name', 'Your name', typed.acct_name, 'autocomplete="name" maxlength="60"') : '') +
         field('acct_contact', 'Mobile number or email', typed.acct_contact, 'autocomplete="username" maxlength="80"') +
         '<button type="submit" class="btn block">Get code</button></form>' +
         '<p class="small muted" style="margin:0">Prototype: the account is kept in this browser only and nothing is sent or verified. Use made-up details.</p></div>';
+      $$('[data-way]', root).forEach(b => b.addEventListener('click', () => { way = b.dataset.way; way === 'code' ? start('[data-way=code]') : password('[data-way=password]'); }));
       root.querySelectorAll('[data-join]').forEach(b => b.addEventListener('click', () => {
         Object.assign(typed, SP.values($('form', root)));
         join = b.dataset.join === 'true';
@@ -78,7 +125,7 @@
       $('#back', root).addEventListener('click', () => start('[name=acct_contact]'));
       form.elements.acct_code.focus();
     }
-    start();
+    password();
   };
 
   SP.pages.account = () => {
@@ -157,7 +204,7 @@
       if (b.id === 'acct-out') { store.customerLogout(); location.replace('login.html'); }
       else if (b.id === 'acct-delete') {
         if (!confirm('Delete your profile and saved addresses, and sign out? Orders already placed keep the name and address on them. This cannot be undone.')) return;
-        store.deleteCustomer();
+        store.deleteCustomer(); try { localStorage.removeItem('stedman.remember'); } catch (e) {}
         try { sessionStorage.removeItem('stedman.checkout'); } catch (err) {}
         location.replace('login.html');
       } else if (d.edit) editAddress(d.edit);

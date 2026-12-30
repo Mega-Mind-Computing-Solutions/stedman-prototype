@@ -13,7 +13,7 @@
   const PAGES = { home: 'Home', products: 'Products', product: 'Product (default)', brands: 'Brands', needs: 'Shop by need', cart: 'Cart', checkout: 'Checkout', orders: 'Orders', login: 'Sign in', account: 'My account', about: 'About', quality: 'Quality', contact: 'Contact', faq: 'Questions', 'side-effects': 'Report a side effect', privacy: 'Privacy', terms: 'Terms', returns: 'Returns and refunds', shipping: 'Shipping', disclaimer: 'Medical disclaimer' };
   const LOW_STOCK = 10;
 
-  const RAIL = 'stedman.staff.rail';
+  const RAIL = 'stedman.staff.rail', FOLDED = 'stedman.staff.folded';
   const railed = () => { try { return localStorage.getItem(RAIL) === '1'; } catch (e) { return false; } };
   const PANEL = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>';
   const DENSITY = 'stedman.staff.density', THEME = 'stedman.staff.theme';
@@ -38,6 +38,7 @@
     tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><path d="M7.5 7.5h.01"/>',
     truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
     star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
     external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
@@ -337,6 +338,7 @@
       card('Your details', '<form data-form="profile" class="stack" novalidate><div class="fields">' + input('display', 'Display name (optional)', p.name || '', 'maxlength="40" autocomplete="nickname"') +
         '<label>Start screen after sign-in<select name="start">' + open.map(k => '<option value="' + k + '"' + (k === p.start ? ' selected' : '') + '>' + SCREENS[k] + '</option>').join('') + '</select></label></div>' +
         '<p class="small muted">Kept for this role in this browser only. Not verified.</p><div class="row"><button type="submit" class="btn">Save profile</button></div></form>') +
+      card('Notifications', '<form data-form="notify" class="stack">' + [['orders', 'Orders to handle'], ['reviews', 'Reviews to approve'], ['stock', 'Low stock']].filter(n => can(n[0])).map(n => '<label class="check"><input type="checkbox" name="' + n[0] + '"' + ((p.notify || {})[n[0]] === false ? '' : ' checked') + '><span>' + n[1] + '</span></label>').join('') + '<p class="small muted">Chooses what the bell shows. Nothing is sent by email or message.</p><div class="row"><button type="submit" class="btn secondary">Save notifications</button></div></form>') +
       card('Display', '<div class="row">' + toggle('theme', isDark(), 'moon', 'Dark mode') + toggle('density', isCompact(), 'rows', 'Compact rows') + '</div>') +
       '<p class="muted">This role can open: ' + open.map(k => SCREENS[k]).join(', ') + '.</p>' +
       '<div class="row">' + button('signout', '', icon('logout') + 'Sign out') + '</div>';
@@ -366,8 +368,14 @@
     const recent = orders.slice().sort((a, b) => isoDay(b.date).localeCompare(isoDay(a.date))).slice(0, 5);
     const latest = !can('orders') ? '' : card('Recent orders', recent.length ? table(['Order', 'Date', 'Customer', 'Status', 'Total'], recent.map(o => [orderLink(o), esc(o.date), esc(buyerName(o)), statusBadge(o.status), money(o.total)]), [4])
       : SP.empty('clipboard', 'No orders yet', 'Place an order in the shop, or load sample orders.', sampleButton()), recent.length ? '<a class="adm-more" href="#orders">All orders</a>' : '');
-    return '<div class="adm-tiles">' + figures.slice(0, 4).map(f => tile(f[1], f[2], f[3], f[0])).join('') + '</div>' +
-      '<div class="adm-cols' + (chart || latest ? '' : ' even') + '">' + (chart || latest ? '<div class="stack">' + chart + latest + '</div>' : '') + '<div class="stack">' + attention + byStatus + glance + '</div></div>' +
+    const quick = [['products', 'product/new', 'Add product'], ['stock', 'stock', 'Update stock'], ['orders', 'orders', 'Manage orders'], ['coupons', 'coupons', 'Coupons'], ['reviews', 'reviews', 'Review queue'], ['reports', 'reports', 'Sales reports']].filter(a => can(a[0]));
+    const actions = quick.length ? card('Quick actions', '<div class="row">' + quick.map(a => '<a class="btn secondary" href="#' + a[1] + '">' + a[2] + '</a>').join('') + '</div>') : '';
+    const events = (can('orders') ? orders.flatMap(o => (o.history || [{ status: o.status, date: o.date }]).map(h => ({ date: h.date, text: 'Order ' + o.id + ': ' + h.status, to: 'order/' + encodeURIComponent(o.id), icon: 'clipboard' }))) : [])
+      .concat(can('reviews') ? shop.data.reviews.map(r => ({ date: r.date, text: 'Review from ' + r.name + ': ' + r.status, to: 'reviews', icon: 'star' })) : [])
+      .filter(e => e.date).sort((a, b) => isoDay(b.date).localeCompare(isoDay(a.date))).slice(0, 6);
+    const activity = card('Recent activity', events.length ? '<ul class="adm-list">' + events.map(e => row(e.to, e.icon, esc(e.text) + '<br><span class="small muted">' + esc(e.date) + '</span>')).join('') + '</ul>' : '<p class="muted">Order updates and reviews appear here.</p>');
+    return actions + '<div class="adm-tiles">' + figures.slice(0, 4).map(f => tile(f[1], f[2], f[3], f[0])).join('') + '</div>' +
+      '<div class="adm-cols' + (chart || latest ? '' : ' even') + '">' + (chart || latest ? '<div class="stack">' + chart + latest + '</div>' : '') + '<div class="stack">' + attention + byStatus + glance + activity + '</div></div>' +
       '<p class="small muted">Figures come only from orders saved in this browser, including any marked Sample. Stock quantities are sample figures until Stedman supplies real ones.</p>';
   };
 
@@ -634,7 +642,8 @@
     const orders = retailOrders();
     const waiting = { orders: orders.filter(o => OPEN.includes(o.status)).length, reviews: shop.data.reviews.filter(r => r.status === 'pending').length, stock: SP.allProducts.filter(p => p.stock < LOW_STOCK).length };
     const item = k => '<li><a href="' + esc(hrefTo(k)) + '"' + (k === parent ? ' aria-current="page"' : '') + ' title="' + SCREENS[k] + '">' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
-    const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<p>' + name + '</p><ul>' + keys.filter(can).map(item).join('') + '</ul>' : '')).join('') + '</nav>';
+    const folded = (saved(FOLDED) || '').split(',');
+    const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<details data-group="' + name + '"' + (railed() || keys.includes(parent) || !folded.includes(name) ? ' open' : '') + '><summary>' + name + '</summary><ul>' + keys.filter(can).map(item).join('') + '</ul></details>' : '')).join('') + '</nav>';
     const face = SP.avatar({ name: myName(), id: '' });
     const who = '<a class="adm-who" href="#profile" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + esc(myName()) + '</strong><small>' + (myProfile().name ? ROLES[role()].name : ROLES[role()].note) + '</small></span></a>';
     const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
@@ -642,12 +651,17 @@
     const looks = '<button type="button" class="icon-btn" data-act="theme" aria-pressed="' + isDark() + '" aria-label="Dark mode" title="Dark mode">' + icon('moon') + '</button>' +
       '<button type="button" class="icon-btn" data-act="density" aria-pressed="' + isCompact() + '" aria-label="Compact rows" title="Compact rows">' + icon('rows') + '</button>';
     const tabs = ['dashboard', 'orders', 'products', 'stock', 'reviews', 'coupons', 'customers', 'reports'].filter(can).slice(0, 3);
+    const wants = myProfile().notify || {};
+    const notes = [['orders', waiting.orders, count(waiting.orders, 'order') + ' to handle'], ['reviews', waiting.reviews, count(waiting.reviews, 'review') + ' to approve'], ['stock', waiting.stock, count(waiting.stock, 'product') + ' low on stock']].filter(n => can(n[0]) && n[1] > 0 && wants[n[0]] !== false);
+    const bell = '<details class="adm-menu"><summary class="icon-btn" aria-label="Notifications, ' + notes.length + '">' + icon('bell') + (notes.length ? '<span class="count">' + notes.length + '</span>' : '') + '</summary><div class="adm-pop"><strong>Notifications</strong>' +
+      (notes.length ? notes.map(n => '<a href="#' + n[0] + '">' + n[2] + '</a>').join('') : '<p class="small muted">Nothing needs attention.</p>') + '</div></details>';
+    const account = '<details class="adm-menu"><summary class="icon-btn" aria-label="Account menu for ' + esc(myName()) + '"><b class="ava" aria-hidden="true">' + face + '</b></summary><div class="adm-pop"><strong>' + esc(myName()) + '</strong><span class="small muted">' + ROLES[role()].name + '</span><a href="#profile">Profile and settings</a><a href="index.html">View shop</a></div></details>';
     root.innerHTML = '<div class="adm' + (railed() ? ' rail' : '') + '">' +
       '<aside class="adm-side on-navy no-print"><a class="adm-brand" href="#dashboard">' + brand + '</a>' + nav('Admin') + who + '</aside>' +
       '<div class="adm-main"><div class="adm-top no-print"><a class="adm-brand" href="#dashboard" aria-label="Stedman staff admin, dashboard"><img src="assets/img/stedman-s.png" alt="" width="46" height="32"></a>' +
       '<button type="button" class="icon-btn adm-rail-btn" data-act="rail" aria-expanded="' + !railed() + '" aria-label="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar" title="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar">' + PANEL + '</button>' +
       '<nav class="adm-crumb" aria-label="Breadcrumb"><ol><li>' + group + '</li>' + (page.title && known ? '<li><a href="#' + parent + '">' + SCREENS[parent] + '</a></li>' : '') + '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
-      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><a class="icon-btn" href="#profile" aria-label="Profile, ' + esc(myName()) + '" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b></a></div>' +
+      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a>' + bell + account + '</div>' +
       '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="' + esc(hrefTo(page.back[0])) + '">' + icon('back') + page.back[1] + '</a>' : '') +
       '<div class="adm-head"><div><h1 tabindex="-1">' + esc(title) + '</h1>' + (page.sub ? '<p class="adm-sub muted">' + page.sub + '</p>' : '') + '</div>' + (page.actions ? '<div class="row no-print">' + page.actions + '</div>' : '') + '</div>' + body + '</div></div>' +
       '<nav class="bottom-nav adm-tabs no-print" aria-label="Quick links">' + tabs.map(k => '<a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + SCREENS[k] + '</a>').join('') +
@@ -847,6 +861,9 @@
       const on = !railed(), b = $('.adm-rail-btn');
       try { localStorage.setItem(RAIL, on ? '1' : ''); } catch (e) {}
       $('.adm').classList.toggle('rail', on);
+      // Icons only shows every screen; the folds come back when the sidebar widens.
+      const folded = (saved(FOLDED) || '').split(',');
+      $$('.adm-side details[data-group]').forEach(d => { d.open = on || !folded.includes(d.dataset.group) || !!$('[aria-current]', d); });
       b.setAttribute('aria-expanded', String(!on));
       b.title = (on ? 'Expand' : 'Collapse') + ' sidebar';
       b.setAttribute('aria-label', b.title);
@@ -934,8 +951,13 @@
     profile: (form, v) => {
       const name = String(v.display || '').trim();
       if (!SP.errors(form, name.length === 1 ? { display: 'Use at least 2 characters, or leave it blank.' } : {})) return;
-      keep(PROFILE, JSON.stringify(Object.assign(profiles(), { [role()]: { name, start: v.start } })));
+      keep(PROFILE, JSON.stringify(Object.assign(profiles(), { [role()]: Object.assign(myProfile(), { name, start: v.start }) })));
       done('Profile saved', 'profile');
+    },
+    notify: (form, v) => {
+      const notify = { orders: !!v.orders, reviews: !!v.reviews, stock: !!v.stock };
+      keep(PROFILE, JSON.stringify(Object.assign(profiles(), { [role()]: Object.assign(myProfile(), { notify }) })));
+      done('Notifications saved', 'notify');
     },
     report: (form, v) => setQuery({ from: v.from, to: v.to, samples: v.samples ? null : '0', 'day.page': null, 'sold.page': null }, true),
     filter: () => {},
@@ -1045,6 +1067,16 @@
       store.refresh(); shop.refresh();
       actions[t.dataset.act](t.dataset.id, t, e);
     });
+    const menus = keepOpen => $$('.adm-menu[open]').forEach(m => { if (m !== keepOpen) m.open = false; });
+    document.addEventListener('click', e => { const inside = e.target.closest('.adm-menu'); menus(e.target.closest('.adm-pop a') ? null : inside); });
+    document.addEventListener('keydown', e => { const open = $('.adm-menu[open]'); if (e.key === 'Escape' && open) { open.open = false; $('summary', open).focus(); } });
+    document.addEventListener('toggle', e => {
+      const group = e.target.dataset && e.target.dataset.group;
+      if (!group || railed()) return;
+      const folded = new Set((saved(FOLDED) || '').split(',').filter(Boolean));
+      folded[e.target.open ? 'delete' : 'add'](group);
+      keep(FOLDED, Array.from(folded).join(','));
+    }, true);
     root.addEventListener('submit', e => {
       e.preventDefault();
       const form = e.target, name = form.dataset.form;
