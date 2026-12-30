@@ -250,3 +250,5 @@ body[data-layout=admin] .adm-undo .btn.ghost{color:#a9e3cd}body[data-layout=admi
 }
 /* Round staff avatar. */
 .adm-signin .adm-face{width:64px;height:64px;align-self:center}.adm-signin .adm-face svg{width:30px;height:30px}
+a.adm-who{color:inherit;text-decoration:none;min-height:44px}a.adm-who:hover strong{text-decoration:underline}
+.adm-profile{display:flex;align-items:center;gap:var(--s4)}.adm-profile .ava{width:64px;height:64px;font-size:1.3rem}.adm-profile h2,.adm-profile p{margin:0}

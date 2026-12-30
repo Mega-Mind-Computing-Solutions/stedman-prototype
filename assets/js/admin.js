@@ -9,7 +9,7 @@
     orders: { name: 'Order desk', note: 'Orders, customers, delivery and reports', screens: ['dashboard', 'reports', 'orders', 'customers', 'delivery'] },
     marketing: { name: 'Marketing and SEO', note: 'Coupons, reviews and SEO', screens: ['dashboard', 'coupons', 'reviews', 'seo'] }
   };
-  const SCREENS = { dashboard: 'Dashboard', reports: 'Sales reports', products: 'Products', stock: 'Stock', import: 'Import and export', orders: 'Orders', customers: 'Customers', coupons: 'Coupons', delivery: 'Delivery', reviews: 'Reviews', seo: 'SEO' };
+  const SCREENS = { dashboard: 'Dashboard', reports: 'Sales reports', products: 'Products', stock: 'Stock', import: 'Import and export', orders: 'Orders', customers: 'Customers', coupons: 'Coupons', delivery: 'Delivery', reviews: 'Reviews', seo: 'SEO', profile: 'Profile' };
   const PAGES = { home: 'Home', products: 'Products', product: 'Product (default)', brands: 'Brands', needs: 'Shop by need', cart: 'Cart', checkout: 'Checkout', orders: 'Orders', login: 'Sign in', account: 'My account', about: 'About', quality: 'Quality', contact: 'Contact', faq: 'Questions', 'side-effects': 'Report a side effect', privacy: 'Privacy', terms: 'Terms', returns: 'Returns and refunds', shipping: 'Shipping', disclaimer: 'Medical disclaimer' };
   const LOW_STOCK = 10;
 
@@ -25,7 +25,7 @@
   let memoryRole = null;
   const role = () => { let r = memoryRole; try { r = sessionStorage.getItem(SESSION); } catch (e) {} return ROLES[r] ? r : null; };
   const setRole = r => { memoryRole = r; try { if (r) sessionStorage.setItem(SESSION, r); else sessionStorage.removeItem(SESSION); } catch (e) {} };
-  const can = screen => !!role() && (!ROLES[role()].screens || ROLES[role()].screens.includes(screen));
+  const can = screen => !!role() && (screen === 'profile' || !ROLES[role()].screens || ROLES[role()].screens.includes(screen));
 
   /* ---------- Small helpers ---------- */
   // Icon paths from Lucide (lucide.dev), ISC licence.
@@ -323,6 +323,14 @@
     return days;
   }
 
+  view.profile = () => {
+    const me = ROLES[role()], open = Object.keys(SCREENS).filter(k => k !== 'profile' && can(k));
+    page.sub = 'Demonstration only: a role is chosen, not verified.';
+    return card('', '<div class="adm-profile"><b class="ava" aria-hidden="true">' + SP.avatar({ name: me.name, id: '' }) + '</b><div><h2>' + me.name + '</h2><p class="muted">' + me.note + '</p></div></div>') +
+      card('Screens you can open', '<div class="row">' + open.map(k => link(k, SCREENS[k])).join('') + '</div>') +
+      '<div class="row">' + button('signout', '', icon('logout') + 'Sign out') + '</div>';
+  };
+
   view.dashboard = () => {
     const orders = retailOrders(), products = SP.allProducts;
     const open = orders.filter(o => OPEN.includes(o.status)).length, pending = shop.data.reviews.filter(r => r.status === 'pending').length;
@@ -583,7 +591,7 @@
 
   /* ---------- Frame, routing and actions ---------- */
   const GROUPS = [['Overview', ['dashboard', 'reports']], ['Catalogue', ['products', 'stock', 'import']], ['Sales', ['orders', 'customers', 'delivery']], ['Marketing', ['coupons', 'reviews', 'seo']]];
-  const ICON = { dashboard: 'dashboard', reports: 'chart', products: 'pill', stock: 'box', import: 'swap', orders: 'clipboard', customers: 'users', delivery: 'truck', coupons: 'tag', reviews: 'star', seo: 'globe' };
+  const ICON = { dashboard: 'dashboard', reports: 'chart', products: 'pill', stock: 'box', import: 'swap', orders: 'clipboard', customers: 'users', delivery: 'truck', coupons: 'tag', reviews: 'star', seo: 'globe', profile: 'users' };
   const ROLE_ICON = { admin: 'shield', catalogue: 'pill', orders: 'clipboard', marketing: 'tag' };
   const brand = '<img src="assets/img/stedman-s.png" alt="" width="46" height="32"><span><strong>Stedman</strong><small>Staff admin</small></span>';
 
@@ -617,7 +625,7 @@
     const item = k => '<li><a href="' + esc(hrefTo(k)) + '"' + (k === parent ? ' aria-current="page"' : '') + ' title="' + SCREENS[k] + '">' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
     const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<p>' + name + '</p><ul>' + keys.filter(can).map(item).join('') + '</ul>' : '')).join('') + '</nav>';
     const face = SP.avatar({ name: ROLES[role()].name, id: '' });
-    const who = '<div class="adm-who"><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></div>';
+    const who = '<a class="adm-who" href="#profile" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></a>';
     const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
     if (known && !id) lastQuery[screen] = query.toString();
     const looks = '<button type="button" class="icon-btn" data-act="theme" aria-pressed="' + isDark() + '" aria-label="Dark mode" title="Dark mode">' + icon('moon') + '</button>' +
@@ -628,13 +636,13 @@
       '<div class="adm-main"><div class="adm-top no-print"><a class="adm-brand" href="#dashboard" aria-label="Stedman staff admin, dashboard"><img src="assets/img/stedman-s.png" alt="" width="46" height="32"></a>' +
       '<button type="button" class="icon-btn adm-rail-btn" data-act="rail" aria-expanded="' + !railed() + '" aria-label="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar" title="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar">' + PANEL + '</button>' +
       '<nav class="adm-crumb" aria-label="Breadcrumb"><ol><li>' + group + '</li>' + (page.title && known ? '<li><a href="#' + parent + '">' + SCREENS[parent] + '</a></li>' : '') + '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
-      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><span class="adm-wide">' + button('signout', '', icon('logout') + 'Sign out') + '</span><b class="ava" role="img" aria-label="Signed in as ' + ROLES[role()].name + '" title="' + ROLES[role()].name + '">' + face + '</b></div>' +
+      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><a class="icon-btn" href="#profile" aria-label="Profile, ' + ROLES[role()].name + '" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b></a></div>' +
       '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="' + esc(hrefTo(page.back[0])) + '">' + icon('back') + page.back[1] + '</a>' : '') +
       '<div class="adm-head"><div><h1 tabindex="-1">' + esc(title) + '</h1>' + (page.sub ? '<p class="adm-sub muted">' + page.sub + '</p>' : '') + '</div>' + (page.actions ? '<div class="row no-print">' + page.actions + '</div>' : '') + '</div>' + body + '</div></div>' +
       '<nav class="bottom-nav adm-tabs no-print" aria-label="Quick links">' + tabs.map(k => '<a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + SCREENS[k] + '</a>').join('') +
       '<button type="button" data-act="menu" aria-haspopup="dialog">' + icon('menu') + 'Menu</button></nav>' +
       '<dialog class="drawer" id="adm-menu" aria-label="Admin menu"><div class="head"><h2>Menu</h2><button type="button" class="icon-btn" data-act="menu-close" aria-label="Close menu">' + icon('close') + '</button></div>' +
-      '<div class="body">' + nav('All screens') + '</div><div class="tail stack">' + who + '<div class="row adm-looks">' + looks + '</div><div class="row"><a class="btn secondary" href="index.html">' + icon('external') + 'View shop</a>' + button('signout', '', icon('logout') + 'Sign out') + '</div></div></dialog></div>';
+      '<div class="body">' + nav('All screens') + '</div><div class="tail stack">' + who + '<div class="row adm-looks">' + looks + '</div><div class="row"><a class="btn secondary" href="index.html">' + icon('external') + 'View shop</a></div></div></dialog></div>';
     arrangeAll();
     if (moved) { window.scrollTo(0, 0); $('h1', root).focus({ preventScroll: true }); }
   }
