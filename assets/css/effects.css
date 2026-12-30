@@ -1,0 +1,52 @@
+/* Dark theme (screen only, so printing stays light) and the decorative effects. */
+@media screen{
+html[data-theme=dark]{color-scheme:dark;--navy:#e8f2f4;--accent:#63cbd5;--accent-dark:#93dde4;--accent-tint:#12343a;--bg:#0b1418;--subtle:#111d22;--line:#263940;--line-strong:#5d757d;--text:#dde9ec;--muted:#9fb4ba;--ok:#7fd6a0;--ok-tint:#12301f;--warn:#f0c26a;--warn-tint:#33270d;--danger:#ff9b92;--danger-tint:#3a1a18;--surface:#121d22;--glass:rgba(13,23,28,.92);--brand-bg:#06161f;--on-accent:#05252b;--dots:#1d3138;--sheen:#1c2d34;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px -16px rgba(0,0,0,.7)}
+html[data-theme=dark] footer{border-top:1px solid var(--line)}
+html[data-theme=dark] .hero-media>img{filter:brightness(.85)}
+}
+
+/* Theme toggler: the sun turns into the moon, and the new theme grows from the button. */
+.theme-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;grid-area:1/1;transition:rotate .4s,scale .4s,opacity .3s}
+.theme-btn .moon,html[data-theme=dark] .theme-btn .sun{opacity:0;scale:.4;rotate:-90deg}
+html[data-theme=dark] .theme-btn .moon{opacity:1;scale:1;rotate:0deg}
+.menu-theme{justify-content:flex-start;gap:var(--s3);width:100%;margin-top:var(--s3)}.menu-theme span{display:grid}
+html.theming::view-transition-old(root),html.theming::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.theming header.site,html.theming .bottom-nav{view-transition-name:none}
+@media(max-width:413px){header.site .theme-btn{display:none}}
+
+/* Aurora text */
+.hero h1 em{background:linear-gradient(100deg,#0b7583,#1d4ed8,#7c3aed,#0f7a4f,#0b7583);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:aurora 9s ease-in-out infinite alternate}
+html[data-theme=dark] .hero h1 em{background-image:linear-gradient(100deg,#63cbd5,#8fb4ff,#c4a7ff,#7fe0b5,#63cbd5)}
+@keyframes aurora{to{background-position:100% 0}}
+@media(forced-colors:active){.hero h1 em{background:none;color:CanvasText}}
+
+/* Avatar circles: product packs */
+.avatars{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s5);min-height:44px;text-decoration:none;font:600 .85rem var(--font);color:var(--navy)}
+.avatars[hidden]{display:none}
+.avatars .stack-row{display:flex;padding-left:10px}
+.avatars img,.avatars b{width:44px;height:44px;margin-left:-10px;border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line);transition:translate .2s}
+.avatars img{background:#fff;object-fit:contain}
+.avatars b{display:grid;place-items:center;background:var(--brand-bg);color:#fff;font-size:.75rem}
+.avatars:hover img,.avatars:hover b{translate:0 -3px}
+
+/* Marquee of export markets */
+.markets{padding:var(--s5) 0;border-block:1px solid var(--line);background:var(--subtle)}
+.markets .wrap{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s3)}
+.markets h2{margin:0;font-size:1rem}
+.marquee{display:flex;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.marquee ul{display:flex;flex:none;gap:var(--s3);padding:2px var(--s3) 2px 0;margin:0;animation:marquee 60s linear infinite}
+.marquee li{white-space:nowrap;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--navy);padding:6px 16px;font-weight:600;font-size:.85rem}
+.marquee:hover ul,.markets.paused ul{animation-play-state:paused}
+@keyframes marquee{to{translate:-100% 0}}
+@media(prefers-reduced-motion:reduce){.marquee{-webkit-mask-image:none;mask-image:none}.marquee ul{flex:1;flex-wrap:wrap;justify-content:center;padding:0 var(--s4)}.marquee ul[aria-hidden],.marquee-pause{display:none}}
+
+/* Scroll progress */
+.progress{position:fixed;inset:0 0 auto 0;height:3px;z-index:40;background:linear-gradient(90deg,#0b7583,#1d4ed8,#7c3aed);transform-origin:0 50%;scale:0 1;pointer-events:none}
+
+/* Custom pointer over the two brand tiles */
+.pointing{cursor:none}.pointing a{cursor:pointer}
+.pointer{position:fixed;left:0;top:0;z-index:45;display:flex;align-items:flex-start;pointer-events:none;opacity:0;transition:opacity .15s}
+.pointer.on{opacity:1}
+.pointer svg{width:22px;height:22px;fill:var(--accent);stroke:var(--surface);stroke-width:1.5;margin:-3px 0 0 -4px}
+.pointer span{margin:14px 0 0 -2px;padding:5px 12px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:700 .78rem var(--font);white-space:nowrap}
+@media print{.progress,.pointer,.markets{display:none}}

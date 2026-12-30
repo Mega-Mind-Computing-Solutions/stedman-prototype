@@ -127,7 +127,7 @@
 
     function drawWishlist() {
       const saved = store.state.saved.map(SP.product).filter(Boolean);
-      $('#wishlist').innerHTML = saved.length ? '<div class="grid products">' + saved.map(p => '<div class="acct-wish">' + SP.card(p) + '<button type="button" class="btn ghost" data-unsave="' + esc(p.id) + '">Remove<span class="sr-only"> ' + esc(p.name) + ' from wishlist</span></button></div>').join('') + '</div>'
+      $('#wishlist').innerHTML = saved.length ? SP.repNote + '<div class="grid products">' + saved.map(p => '<div class="acct-wish">' + SP.card(p) + '<button type="button" class="btn ghost" data-unsave="' + esc(p.id) + '">Remove<span class="sr-only"> ' + esc(p.name) + ' from wishlist</span></button></div>').join('') + '</div>'
         : SP.empty('bookmark', 'Your wishlist is empty', 'Use “Save for later” on a product page to keep it here.', '<a class="btn secondary" href="products.html">Browse products</a>');
     }
 

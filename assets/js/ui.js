@@ -63,22 +63,65 @@
     ? '<div class="photo"><img src="assets/img/' + p.img + '-720.webp" srcset="assets/img/' + p.img + '-320.webp 320w, assets/img/' + p.img + '-720.webp 720w" sizes="' + sizes + '" alt="Representative image for ' + esc(p.name) + '" width="720" height="720" loading="lazy">' + (note === false ? '' : '<span class="note">Representative image</span>') + '</div>'
     : '<div class="photo"><span class="small">No image supplied</span></div>';
 
+  // Badges come only from real data: an offer set by staff, the featured picks, and staff-added products.
+  const badgesFor = p => [
+    p.offer ? ['sale', p.offer] : null,
+    (SP.featured || []).includes(p.id) ? ['featured', 'Featured'] : null,
+    SP.shop.data.added.some(x => x.id === p.id) ? ['new', 'New'] : null
+  ].filter(Boolean).map(([kind, label]) => '<span class="pc-badge ' + kind + '">' + esc(label) + '</span>').join('');
+
+  // Approved reviews only; a product without any shows no rating.
+  function ratingFor(p) {
+    const list = SP.shop.reviews(p.id);
+    if (!list.length) return '';
+    const average = Math.round(list.reduce((s, r) => s + r.rating, 0) / list.length * 10) / 10;
+    return '<span class="pc-rating"><span aria-hidden="true">★ ' + average + ' (' + list.length + ')</span><span class="sr-only">Rated ' + average + ' out of 5 from ' + list.length + ' review' + (list.length > 1 ? 's' : '') + '</span></span>';
+  }
+
+  // The price, redrawn when another pack is chosen. A higher earlier price (pack.was) shows the saving.
+  function cardPrice(k) {
+    const price = store.price(k), was = store.mode() !== 'trade' && k.was > price ? k.was : 0;
+    return '<span class="price">' + SP.money(price) + '</span>' +
+      (was ? '<s class="pc-was"><span class="sr-only">Was </span>' + SP.money(was) + '</s><span class="pc-off">' + Math.round((1 - price / was) * 100) + '% off</span>' : '');
+  }
+  const cardUnit = k => k.label + (store.mode() === 'trade' ? ' · excl. GST' : ' · MRP') + (store.minQty(k) > 1 ? ' · min ' + store.minQty(k) : '');
+
+  // Said once above each list of cards, since the photos are not of the actual packs.
+  SP.repNote = '<p class="rep-note">Representative images</p>';
+
   SP.card = p => {
-    const k = store.packsFor(p)[0], trade = store.mode() === 'trade';
-    const saved = store.state.saved.includes(p.id);
-    return '<article class="card lift product"><div class="media">' + SP.photo(p, '(max-width: 479px) 45vw, 280px') +
+    const packs = store.packsFor(p), k = packs[0], trade = store.mode() === 'trade';
+    const saved = store.state.saved.includes(p.id), out = SP.shop.stock(p.id) < 1;
+    // Short labels for the pack buttons: "100 ml bottle" becomes "100 ml" when that still tells the packs apart.
+    let names = packs.map(x => (x.label.match(/^\d[\d.]*\s*(ml|g|mg|l)\b/i) || [x.label])[0]);
+    if (new Set(names).size < names.length) names = packs.map(x => x.label);
+    return '<article class="card lift product"><div class="media">' + SP.photo(p, '(max-width: 479px) 45vw, 280px', false) +
+      '<div class="pc-badges">' + badgesFor(p) + '</div>' +
       '<button type="button" class="card-btn save" data-save="' + p.id + '" aria-pressed="' + saved + '" aria-label="Save ' + esc(p.name) + '" title="Save for later">' + SP.icon('save') + '</button>' +
-      '<button type="button" class="card-btn look" data-quick="' + p.id + '" aria-haspopup="dialog" aria-label="Quick view of ' + esc(p.name) + '" title="Quick view">' + SP.icon('eye') + '</button></div>' +
-      (p.segment ? '<span class="badge plain">' + esc(SP.segmentName(p.segment)) + '</span>' : '') +
-      '<h3><a href="' + SP.productUrl(p) + '">' + esc(p.name) + '</a></h3>' +
-      '<p class="small muted">' + esc(p.ingredients ? p.ingredients.join(', ') : p.form) + '</p>' +
+      '<button type="button" class="card-btn look" data-quick="' + p.id + '" aria-haspopup="dialog" aria-label="Quick view of ' + esc(p.name) + '">' + SP.icon('eye') + 'Quick view</button></div>' +
+      '<div class="pc-body">' + '<div class="pc-meta"><span class="pc-cat">' + esc(p.segment ? SP.segmentName(p.segment) : p.form) + '</span>' + ratingFor(p) + '</div>' +
+      '<h3><a href="' + SP.productUrl(p) + '" title="' + esc(p.name) + '">' + esc(p.name) + '</a></h3>' +
+      '<p class="pc-sub">' + esc(p.ingredients ? p.ingredients.join(', ') : p.form) + '</p>' +
+      (packs.length > 1 ? '<div class="pc-packs" role="group" aria-label="Pack size for ' + esc(p.name) + '">' + packs.map((x, i) =>
+        '<button type="button" data-cardpack="' + esc(x.id) + '" data-product="' + p.id + '" aria-pressed="' + !i + '" title="' + esc(x.label) + '">' + esc(names[i]) + '</button>').join('') + '</div>' : '') +
       // Products without a trade case pack (JusDee so far) cannot be ordered from a trade account.
-      (p.offer ? '<span class="badge ok">' + esc(p.offer) + '</span>' : '') +
-      (!k ? '<div class="foot-row"><span class="small muted">' + (trade ? 'No case pack listed' : 'Not available') + '</span></div></article>' :
-      '<div class="foot-row"><div><span class="price">' + SP.money(store.price(k)) + '</span><span class="small muted">' + esc(k.label) + (trade ? ' · excl. GST' : ' · MRP') + (store.minQty(k) > 1 ? ' · min ' + store.minQty(k) : '') + '</span></div>' +
-      (SP.shop.stock(p.id) < 1 ? '<span class="badge warn">Out of stock</span></div></article>' :
-      '<button type="button" class="btn" data-add="' + p.id + '" data-pack="' + k.id + '" aria-label="Add ' + esc(p.name) + ', ' + esc(k.label) + ' to cart">' + SP.icon('plus') + 'Add</button></div></article>'));
+      '<div class="foot-row">' + (!k ? '<span class="small muted">' + (trade ? 'No case pack listed' : 'Not available') + '</span>'
+        : '<span class="pc-unit">' + esc(cardUnit(k)) + '</span><div class="pc-price" aria-live="polite">' + cardPrice(k) + '</div>' + (out ? '<span class="badge warn">Out of stock</span>'
+          : '<button type="button" class="btn" data-add="' + p.id + '" data-pack="' + k.id + '" aria-label="Add ' + esc(p.name) + ', ' + esc(k.label) + ' to cart">' + SP.icon('plus') + 'Add</button>')) +
+      '</div></div></article>';
   };
+
+  // Choosing a pack on a card changes its price and what "Add to cart" adds.
+  function pickPack(button) {
+    const card = button.closest('.product'), p = SP.product(button.dataset.product);
+    const k = p && store.packsFor(p).find(x => x.id === button.dataset.cardpack);
+    if (!k) return;
+    $$('[data-cardpack]', card).forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    $('.pc-price', card).innerHTML = cardPrice(k);
+    $('.pc-unit', card).textContent = cardUnit(k);
+    const add = $('[data-add]', card);
+    if (add) { add.dataset.pack = k.id; add.setAttribute('aria-label', 'Add ' + p.name + ', ' + k.label + ' to cart'); }
+  }
 
   // One dialog, filled for whichever product was asked for. Escape closes it and focus goes back to the card.
   const quickPrice = k => '<span class="price">' + SP.money(store.price(k)) + '</span> <span class="small muted">' + (store.mode() === 'trade' ? 'excl. GST' : 'MRP') + (store.minQty(k) > 1 ? ' · min ' + store.minQty(k) : '') + '</span>';
@@ -150,37 +193,6 @@
     // In the larger view a tap zooms in, and the picture can then be scrolled around.
     $('#zoom-body').onclick = e => { if (e.target.tagName === 'IMG') $('#zoom-body').classList.toggle('big'); };
     show(0);
-  };
-
-  // Sliding banner. It moves by itself unless paused, pointed at, focused, hidden, or the visitor prefers less motion.
-  SP.banner = root => {
-    if (!root) return;
-    const track = $('.banner-track', root), slides = $$('.slide', root), dots = $('.banner-dots', root), pause = $('[data-pause]', root);
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let at = 0, paused = calm, held = false;
-    dots.innerHTML = slides.map((s, i) => '<button type="button" data-dot="' + i + '" aria-label="Slide ' + (i + 1) + ' of ' + slides.length + '"></button>').join('');
-    const mark = i => {
-      at = i;
-      slides.forEach((s, n) => { s.inert = n !== i; });
-      $$('[data-dot]', dots).forEach((d, n) => d.setAttribute('aria-current', String(n === i)));
-    };
-    const go = i => { const n = (i + slides.length) % slides.length; mark(n); track.scrollTo({ left: n * track.clientWidth, behavior: calm ? 'auto' : 'smooth' }); };
-    const label = () => { pause.textContent = paused ? 'Play' : 'Pause'; };
-    root.addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.slide) go(at + Number(b.dataset.slide));
-      else if (b.dataset.dot) go(Number(b.dataset.dot));
-      else { paused = !paused; label(); }
-    });
-    // A swipe moves the track itself; follow it once it settles.
-    let settled;
-    track.addEventListener('scroll', () => { clearTimeout(settled); settled = setTimeout(() => mark(Math.round(track.scrollLeft / track.clientWidth)), 120); }, { passive: true });
-    root.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') held = true; });
-    root.addEventListener('pointerleave', () => { held = false; });
-    setInterval(() => { if (!paused && !held && !document.hidden && !root.contains(document.activeElement) && !document.querySelector('dialog[open]')) go(at + 1); }, 5000);
-    mark(0);
-    label();
   };
 
   // Arrow buttons for a sideways row of product cards; they hide when everything already fits.
@@ -319,6 +331,18 @@
   document.addEventListener('load', e => settle(e.target), true);
   document.addEventListener('error', e => settle(e.target), true);
 
+  // The header's segment list: closes on Escape, on a click outside, and when focus leaves it.
+  function segmentMenu() {
+    const box = $('.seg'), btn = box && $('.seg-btn', box), list = box && $('.seg-menu', box);
+    if (!btn) return;
+    const show = on => { list.hidden = !on; btn.setAttribute('aria-expanded', String(on)); };
+    btn.addEventListener('click', () => show(list.hidden));
+    box.addEventListener('keydown', e => { if (e.key === 'Escape' && !list.hidden) { show(false); btn.focus(); } });
+    box.addEventListener('focusout', e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) show(false); });
+    document.addEventListener('click', e => { if (!box.contains(e.target)) show(false); });
+    window.addEventListener('pageshow', () => show(false));
+  }
+
   SP.boot = () => {
     const page = SP.pages[document.body.dataset.page];
     // Page titles and descriptions set in admin.
@@ -352,6 +376,7 @@
       else if (t.hasAttribute('data-search-open')) openSearch();
       else if (t.hasAttribute('data-menu-open')) menu.showModal();
       else if (t.dataset.quick) SP.quickView(t.dataset.quick);
+      else if (t.dataset.cardpack) pickPack(t);
       else if (t.dataset.save) {
         const on = store.toggleSaved(t.dataset.save);
         $$('[data-save="' + t.dataset.save + '"]').forEach(b => b.setAttribute('aria-pressed', String(on)));
@@ -388,8 +413,10 @@
       const before = signedIn(); store.refresh(); if (signedIn() !== before) location.reload();
     });
 
+    segmentMenu();
     if (page) page();
     SP.icons();
+    if (SP.effects) SP.effects();
   };
   SP.pages = {};
 })();

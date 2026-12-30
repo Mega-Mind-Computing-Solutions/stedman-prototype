@@ -4,7 +4,7 @@
 
   const SEGMENT_ICONS = { 'general-medicine': 'pill', 'hospital-care': 'hospital', dermatology: 'sparkles', dentistry: 'shield', paediatrics: 'baby', gynaecology: 'heart', orthopaedics: 'bone', wellness: 'leaf' };
   const unique = list => Array.from(new Set(list.filter(Boolean))).sort((a, b) => a.localeCompare(b));
-  const FEATURED = ['drez-10-solution', 'jusdee-400-drops', 'jusdee-1000-tablets', 'drez-10-ointment'];
+  const FEATURED = SP.featured = ['drez-10-solution', 'jusdee-400-drops', 'jusdee-1000-tablets', 'drez-10-ointment'];
   const NEED_ICONS = { vitamins: 'pill', 'first-aid': 'heart', nutrition: 'leaf', 'baby-child': 'baby' };
   const counted = n => (n ? n + ' product' + (n > 1 ? 's' : '') + ' listed' : 'No products listed yet');
   const tile = (href, icon, name, note) => '<a class="card lift tile" href="' + href + '">' + SP.icon(icon) + '<h3>' + esc(name) + '</h3><span class="small muted">' + note + '</span></a>';
@@ -23,7 +23,21 @@
       note: 'Sample grouping for this prototype, to be confirmed by Stedman. It is not medical advice.'
     }
   };
-  const tiles = g => g.list().map(x => tile(g.page + '?' + g.param + '=' + encodeURIComponent(x.id), g.icon(x.id), x.name, counted(SP.products.filter(p => g.has(p, x.id)).length))).join('');
+  const tiles = g => g.list().map(x => {
+    const found = SP.products.filter(p => g.has(p, x.id));
+    const shot = g === GROUPS.brands && found.find(p => p.img && /^[\w-]+$/.test(p.img));
+    const html = tile(g.page + '?' + g.param + '=' + encodeURIComponent(x.id), g.icon(x.id), x.name, counted(found.length));
+    return shot ? html.replace(SP.icon(g.icon(x.id)), '<img src="assets/img/' + shot.img + '-320.webp" alt="" width="120" height="120" loading="lazy">') : html;
+  }).join('');
+
+  // Compact rows for the home page: a pack photo where the group has one, otherwise an icon.
+  const thumb = img => '<img src="assets/img/' + esc(img) + '-320.webp" alt="" width="44" height="44" loading="lazy">';
+  const linkRow = (href, art, name, note) => '<a href="' + href + '">' + art + '<span><strong>' + esc(name) + '</strong><small>' + note + '</small></span></a>';
+  const linkRows = g => g.list().map(x => {
+    const found = SP.products.filter(p => g.has(p, x.id));
+    const shot = g === GROUPS.brands && found.find(p => p.img && /^[\w-]+$/.test(p.img));
+    return linkRow(g.page + '?' + g.param + '=' + encodeURIComponent(x.id), shot ? thumb(shot.img) : SP.icon(g.icon(x.id)), x.name, counted(found.length));
+  }).join('');
 
   function groupPage(g) {
     const wanted = SP.param(g.param), root = $('#group');
@@ -36,7 +50,7 @@
     if (!hit) { root.innerHTML = SP.empty('search', 'Nothing at this address', 'The address may be out of date.', '<a class="btn" href="' + g.page + '">See all</a>'); return; }
     const found = SP.products.filter(p => g.has(p, hit.id));
     root.innerHTML = '<p class="muted">' + g.note + '</p>' + (found.length
-      ? '<p class="small muted">' + counted(found.length) + '</p><div class="grid products">' + found.map(SP.card).join('') + '</div>'
+      ? '<p class="small muted">' + counted(found.length) + '</p>' + SP.repNote + '<div class="grid products">' + found.map(SP.card).join('') + '</div>'
       : SP.empty('box', 'No products listed here yet', 'Browse the other products instead.', '<a class="btn" href="products.html">Browse products</a>'));
   }
   SP.pages.brands = () => groupPage(GROUPS.brands);
@@ -45,19 +59,20 @@
   SP.pages.home = () => {
     $('#home-segments').innerHTML = SP.segments.map(s => {
       const n = SP.products.filter(p => p.segment === s.id).length;
-      return '<a class="card lift tile" href="products.html?segment=' + s.id + '">' + SP.icon(SEGMENT_ICONS[s.id]) + '<h3>' + esc(s.name) + '</h3><span class="small muted">' + (n ? n + ' product' + (n > 1 ? 's' : '') + ' listed' : 'Enquire about this range') + '</span></a>';
+      return linkRow('products.html?segment=' + s.id, SP.icon(SEGMENT_ICONS[s.id]), s.name, n ? n + ' product' + (n > 1 ? 's' : '') + ' listed' : 'Enquire about this range');
     }).join('');
-    $('#home-brands').innerHTML = tiles(GROUPS.brands);
-    $('#home-needs').innerHTML = tiles(GROUPS.needs);
+    $('#home-brands').innerHTML = linkRows(GROUPS.brands);
+    $('#home-needs').innerHTML = linkRows(GROUPS.needs);
+    // A hidden product loses its photo, and a range with none left loses its tile.
+    $$('.bento .feature').forEach(box => {
+      $$('img[data-p]', box).forEach(img => { if (!SP.product(img.dataset.p)) img.remove(); });
+      if (!$('img[data-p]', box)) box.remove();
+    });
     // Staff can hide any product, so the list is topped up from the others.
     const picks = FEATURED.map(SP.product).filter(Boolean);
     const featured = picks.concat(SP.products.filter(p => !picks.includes(p))).slice(0, 8);
     $('#featured').innerHTML = featured.length ? featured.map(SP.card).join('') : '<div style="grid-column:1/-1">' + SP.empty('box', 'No products listed yet', 'Products will appear here.') + '</div>';
     SP.carousel($('#featured'));
-    SP.banner($('#banner'));
-    if (!SP.product('drez-10-solution')) $('#hero-product').remove();
-    $('#lines').innerHTML = SP.published.lines.map(l => '<li class="row"><span data-icon="check"></span>' + esc(l) + '</li>').join('');
-    $('#markets').innerHTML = SP.published.markets.map(m => '<li class="badge plain">' + esc(m) + '</li>').join('');
     $('#enquiry').addEventListener('submit', e => {
       e.preventDefault();
       const f = e.target;
@@ -72,23 +87,29 @@
   // The first prototype's segment names, desktop and mobile, so shared links keep working.
   const SEGMENT_ALIASES = { 'general medicine': 'general-medicine', 'general med': 'general-medicine', 'hospital products': 'hospital-care', hospital: 'hospital-care', 'hospital care': 'hospital-care', 'wellness division': 'wellness' };
   const AVAILABILITY = { in: 'In stock', out: 'Out of stock' };
+  // One filter entry per ingredient, whatever the strength: "Cholecalciferol 400 IU/ml" is "Cholecalciferol".
+  const baseName = i => i.replace(/\s+(?:(?:IP|BP|USP)\s+)?\d[\d.,]*\s*(?:IU|mg|%)(?:[\s/].*)?$/, '');
+  const ingredientsOf = p => unique((p.ingredients || []).map(baseName));
 
   SP.pages.products = () => {
     const params = new URLSearchParams(location.search);
     const wanted = params.getAll('segment').map(v => v.toLowerCase()).filter(v => v !== 'all').map(v => SEGMENT_ALIASES[v] || v);
     const filters = {
       segment: new Set(wanted.filter(v => SP.segments.some(s => s.id === v))),
-      form: new Set(params.getAll('form')), ingredient: new Set(params.getAll('ingredient')),
+      form: new Set(params.getAll('form')), ingredient: new Set(params.getAll('ingredient').map(baseName)),
       brand: new Set(params.getAll('brand')), availability: new Set(params.getAll('availability').filter(v => Object.keys(AVAILABILITY).includes(v)))
     };
     let query = params.get('q') || '', sort = params.get('sort') || 'featured', page = 1;
 
-    const group = (key, legend, options) => '<fieldset><legend>' + legend + '</legend>' + options.map(([value, label]) =>
-      '<label class="check"><input type="checkbox" name="' + key + '" value="' + esc(value) + '"' + (filters[key].has(value) ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>';
+    // Each group folds away. Segment, dosage form and any group already in use start open.
+    const matches = (p, key, value) => key === 'ingredient' ? ingredientsOf(p).includes(value)
+      : key === 'availability' ? (SP.shop.stock(p.id) > 0 ? 'in' : 'out') === value : p[key] === value;
+    const group = (key, legend, options) => '<details' + (key === 'segment' || key === 'form' || filters[key].size ? ' open' : '') + '><summary>' + legend + '</summary><fieldset><legend class="sr-only">' + legend + '</legend>' + options.map(([value, label]) =>
+      '<label class="check"><input type="checkbox" name="' + key + '" value="' + esc(value) + '"' + (filters[key].has(value) ? ' checked' : '') + '><span>' + esc(label) + '</span><small>' + SP.products.filter(p => matches(p, key, value)).length + '</small></label>').join('') + '</fieldset></details>';
     const form = $('#filters');
     form.innerHTML = group('segment', 'Segment', SP.segments.map(s => [s.id, s.name])) +
       group('form', 'Dosage form', unique(SP.products.map(p => p.form)).map(v => [v, v])) +
-      group('ingredient', 'Active ingredient', unique(SP.products.flatMap(p => p.ingredients || [])).map(v => [v, v])) +
+      group('ingredient', 'Active ingredient', unique(SP.products.flatMap(ingredientsOf)).map(v => [v, v])) +
       group('brand', 'Brand', GROUPS.brands.list().map(b => [b.id, b.name])) +
       group('availability', 'Availability (sample stock)', Object.entries(AVAILABILITY));
 
@@ -102,7 +123,7 @@
         (!filters.form.size || filters.form.has(p.form)) &&
         (!filters.brand.size || filters.brand.has(p.brand)) &&
         (!filters.availability.size || filters.availability.has(SP.shop.stock(p.id) > 0 ? 'in' : 'out')) &&
-        (!filters.ingredient.size || (p.ingredients || []).some(i => filters.ingredient.has(i))));
+        (!filters.ingredient.size || ingredientsOf(p).some(i => filters.ingredient.has(i))));
       if (sorters[sort]) hits = hits.slice().sort(sorters[sort]);
       const pages = Math.max(1, Math.ceil(hits.length / PER_PAGE));
       page = Math.min(page, pages);
@@ -178,11 +199,11 @@
       (list.length ? '<p><strong>' + average + ' out of 5</strong> from ' + list.length + ' review' + (list.length > 1 ? 's' : '') + '</p><ul class="stack">' + list.map(r =>
         '<li class="card"><strong>' + esc(r.rating) + ' out of 5</strong> <span class="small muted">' + esc(r.name) + ' · ' + esc(r.date) + '</span><p class="lines">' + esc(r.text) + '</p></li>').join('') + '</ul>'
         : SP.empty('mail', 'No reviews yet', 'Approved customer reviews appear here.')) +
-      '</div><form class="card stack" id="review-form" novalidate><h3>Write a review</h3><p class="small muted">Reviews are checked before they appear. Prototype: yours is saved in this browser only.</p>' +
+      '</div><details class="review-box"><summary class="btn secondary">Write a review</summary><form class="card stack" id="review-form" novalidate><h3>Write a review</h3><p class="small muted">Reviews are checked before they appear. Prototype: yours is saved in this browser only.</p>' +
       '<label>Your name<input name="reviewName" maxlength="60" autocomplete="name"></label>' +
       '<label>Rating<select name="reviewRating"><option value="">Choose a rating</option>' + [5, 4, 3, 2, 1].map(n => '<option value="' + n + '">' + n + ' out of 5</option>').join('') + '</select></label>' +
       '<label>Review<textarea name="reviewText" maxlength="1000"></textarea></label>' +
-      '<button class="btn" type="submit">Send review</button><p class="small" id="review-done" role="status" style="margin:0"></p></form></div></section>';
+      '<button class="btn" type="submit">Send review</button><p class="small" id="review-done" role="status" style="margin:0"></p></form></details></div></section>';
   }
 
   // The system share sheet where there is one, otherwise copy the address.
@@ -244,11 +265,11 @@
       '<div class="card"><h3>Composition and use</h3><dl class="facts-list">' + fact('Composition', p.composition || (p.ingredients && p.ingredients.join(', '))) + fact('Dosage form', p.form) + fact('Directions', p.usage) + fact('Storage', p.storage) + fact('Prescription', null) + '</dl><p class="small muted" style="margin-top:12px">Read the pack label and follow your doctor’s or pharmacist’s advice.</p></div>' +
       '<div class="card"><h3>Manufacturer and documents</h3><dl class="facts-list">' + fact('Manufacturer', SP.company.name) + (p.brand ? '<dt>Brand</dt><dd><a href="brands.html?b=' + encodeURIComponent(p.brand) + '">' + esc(p.brand) + '</a></dd>' : '') + fact('SKU', p.sku) + '</dl><ul class="stack" style="margin-top:12px">' + doc('Package insert') + doc('Certificate of analysis') + doc('Safety data sheet') + '</ul></div>' +
       '<div class="card"><h3>Warnings</h3><p class="lines">' + (p.warnings ? esc(p.warnings) : '<span class="muted">Approved warnings text from Stedman is awaited.</span>') + '</p></div>' +
-      '<div class="card"><h3>Questions about this product</h3><p class="muted">Approved questions and answers from Stedman are awaited.</p></div></div></section>' +
+      '</div><p class="small muted" style="margin-top:12px">Approved questions and answers about this product are awaited from Stedman.</p></section>' +
       reviewSection(p) +
       (trade ? '<section class="band" aria-labelledby="tiers"><h2 id="tiers">Trade price list for this product</h2><div class="table-wrap"><table><thead><tr><th>Pack</th><th class="num">Minimum</th><th class="num">MRP</th><th class="num">PTR, excl. GST</th></tr></thead><tbody>' +
         packs.map(k => '<tr><td>' + esc(k.label) + '</td><td class="num">' + k.moq + '</td><td class="num">' + (k.mrp == null ? '—' : SP.money(k.mrp)) + '</td><td class="num">' + SP.money(k.ptr) + '</td></tr>').join('') + '</tbody></table></div></section>' : '') +
-      (related.length ? '<section class="band"><h2>Related products</h2><div class="rail" id="related" role="region" aria-label="Related products" tabindex="0">' + related.map(SP.card).join('') + '</div></section>' : '') +
+      (related.length ? '<section class="band"><h2>Related products</h2>' + SP.repNote + '<div class="rail" id="related" role="region" aria-label="Related products" tabindex="0">' + related.map(SP.card).join('') + '</div></section>' : '') +
       '<div class="buy-bar no-print"><div><strong id="bar-price"></strong><div class="small muted" id="bar-pack"></div></div><button type="button" class="btn" id="bar-buy">Add to cart</button></div>';
 
     const input = $('#qty');
@@ -286,6 +307,7 @@
     const buy = () => { const n = store.add(p.id, chosen.id, qty); if (n) SP.toast('Added ' + n + ' × ' + p.name, { href: 'cart.html', label: 'View cart' }); else SP.toast('No more stock is available for ' + p.name + '.'); };
     $('#buy').addEventListener('click', buy);
     $('#bar-buy').addEventListener('click', buy);
+    new IntersectionObserver(([e]) => $('.buy-bar').classList.toggle('off', e.isIntersecting), { rootMargin: '0px 0px -61px 0px' }).observe($('#buy'));
     $('#less').addEventListener('click', () => { qty--; draw(); });
     $('#more').addEventListener('click', () => { qty++; draw(); });
     $('#save').addEventListener('click', () => { const on = store.toggleSaved(p.id); draw(); SP.toast(on ? 'Saved on this device' : 'Removed from saved', on ? { href: 'orders.html#saved', label: 'View saved' } : null); });

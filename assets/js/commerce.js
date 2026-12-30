@@ -295,7 +295,7 @@
     });
     $('#kits').innerHTML = trade() ? '<h2>Saved kits</h2>' + kitList() : '';
     const saved = store.state.saved.map(SP.product).filter(Boolean);
-    $('#saved-list').innerHTML = saved.length ? '<div class="grid products">' + saved.map(SP.card).join('') + '</div>' : SP.empty('bookmark', 'Nothing saved yet', 'Use “Save for later” on a product page to keep it here.', '<a class="btn secondary" href="products.html">Browse products</a>');
+    $('#saved-list').innerHTML = saved.length ? SP.repNote + '<div class="grid products">' + saved.map(SP.card).join('') + '</div>' : SP.empty('bookmark', 'Nothing saved yet', 'Use “Save for later” on a product page to keep it here.', '<a class="btn secondary" href="products.html">Browse products</a>');
     draw();
   };
 
