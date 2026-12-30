@@ -323,11 +323,22 @@
     return days;
   }
 
+  // Self-entered, kept per role in this browser: nothing is verified.
+  const PROFILE = 'stedman.staff.profile';
+  const profiles = () => { try { return JSON.parse(localStorage.getItem(PROFILE)) || {}; } catch (e) { return {}; } };
+  const myProfile = () => profiles()[role()] || {};
+  const myName = () => myProfile().name || ROLES[role()].name;
+
   view.profile = () => {
-    const me = ROLES[role()], open = Object.keys(SCREENS).filter(k => k !== 'profile' && can(k));
+    const me = ROLES[role()], p = myProfile(), open = Object.keys(SCREENS).filter(k => k !== 'profile' && can(k));
     page.sub = 'Demonstration only: a role is chosen, not verified.';
-    return card('', '<div class="adm-profile"><b class="ava" aria-hidden="true">' + SP.avatar({ name: me.name, id: '' }) + '</b><div><h2>' + me.name + '</h2><p class="muted">' + me.note + '</p></div></div>') +
-      card('Screens you can open', '<div class="row">' + open.map(k => link(k, SCREENS[k])).join('') + '</div>') +
+    const toggle = (act, on, ic, label) => '<button type="button" class="btn secondary" data-act="' + act + '" aria-pressed="' + on + '">' + icon(ic) + label + '</button>';
+    return card('', '<div class="adm-profile"><b class="ava" aria-hidden="true">' + SP.avatar({ name: myName(), id: '' }) + '</b><div><h2>' + esc(myName()) + '</h2><p class="muted">' + me.name + ': ' + me.note + '</p></div></div>') +
+      card('Your details', '<form data-form="profile" class="stack" novalidate><div class="fields">' + input('display', 'Display name (optional)', p.name || '', 'maxlength="40" autocomplete="nickname"') +
+        '<label>Start screen after sign-in<select name="start">' + open.map(k => '<option value="' + k + '"' + (k === p.start ? ' selected' : '') + '>' + SCREENS[k] + '</option>').join('') + '</select></label></div>' +
+        '<p class="small muted">Kept for this role in this browser only. Not verified.</p><div class="row"><button type="submit" class="btn">Save profile</button></div></form>') +
+      card('Display', '<div class="row">' + toggle('theme', isDark(), 'moon', 'Dark mode') + toggle('density', isCompact(), 'rows', 'Compact rows') + '</div>') +
+      '<p class="muted">This role can open: ' + open.map(k => SCREENS[k]).join(', ') + '.</p>' +
       '<div class="row">' + button('signout', '', icon('logout') + 'Sign out') + '</div>';
   };
 
@@ -335,7 +346,7 @@
     const orders = retailOrders(), products = SP.allProducts;
     const open = orders.filter(o => OPEN.includes(o.status)).length, pending = shop.data.reviews.filter(r => r.status === 'pending').length;
     const out = products.filter(p => p.stock < 1).length, low = products.filter(p => p.stock < LOW_STOCK).length;
-    page.sub = 'Signed in as ' + ROLES[role()].name + '.';
+    page.sub = 'Signed in as ' + esc(myName()) + (myProfile().name ? ' (' + ROLES[role()].name + ')' : '') + '.';
     // The first four figures a role may see are the headline tiles; the others sit in a short list.
     const figures = [['reports', 'Net sales', money(sum(orders, net)), 'rupee'], ['orders', 'Orders', orders.length, 'clipboard'], ['orders', 'To fulfil', open, 'box'], ['reviews', 'Reviews to approve', pending, 'star'],
       ['coupons', 'Active coupons', shop.data.coupons.filter(c => c.active).length, 'tag'], ['stock', 'Low stock (under ' + LOW_STOCK + ')', low, 'alert'], ['products', 'Hidden products', products.filter(p => p.hidden).length, 'eyeoff']].filter(f => can(f[0]));
@@ -624,8 +635,8 @@
     const waiting = { orders: orders.filter(o => OPEN.includes(o.status)).length, reviews: shop.data.reviews.filter(r => r.status === 'pending').length, stock: SP.allProducts.filter(p => p.stock < LOW_STOCK).length };
     const item = k => '<li><a href="' + esc(hrefTo(k)) + '"' + (k === parent ? ' aria-current="page"' : '') + ' title="' + SCREENS[k] + '">' + icon(ICON[k]) + '<span>' + SCREENS[k] + '</span>' + (waiting[k] ? '<span class="adm-pill">' + waiting[k] + '<span class="sr-only"> to look at</span></span>' : '') + '</a></li>';
     const nav = label => '<nav class="adm-nav" aria-label="' + label + '">' + GROUPS.map(([name, keys]) => (keys.some(can) ? '<p>' + name + '</p><ul>' + keys.filter(can).map(item).join('') + '</ul>' : '')).join('') + '</nav>';
-    const face = SP.avatar({ name: ROLES[role()].name, id: '' });
-    const who = '<a class="adm-who" href="#profile" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + ROLES[role()].name + '</strong><small>' + ROLES[role()].note + '</small></span></a>';
+    const face = SP.avatar({ name: myName(), id: '' });
+    const who = '<a class="adm-who" href="#profile" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b><span><strong>' + esc(myName()) + '</strong><small>' + (myProfile().name ? ROLES[role()].name : ROLES[role()].note) + '</small></span></a>';
     const group = (GROUPS.find(g => g[1].includes(parent)) || ['Admin'])[0];
     if (known && !id) lastQuery[screen] = query.toString();
     const looks = '<button type="button" class="icon-btn" data-act="theme" aria-pressed="' + isDark() + '" aria-label="Dark mode" title="Dark mode">' + icon('moon') + '</button>' +
@@ -636,7 +647,7 @@
       '<div class="adm-main"><div class="adm-top no-print"><a class="adm-brand" href="#dashboard" aria-label="Stedman staff admin, dashboard"><img src="assets/img/stedman-s.png" alt="" width="46" height="32"></a>' +
       '<button type="button" class="icon-btn adm-rail-btn" data-act="rail" aria-expanded="' + !railed() + '" aria-label="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar" title="' + (railed() ? 'Expand' : 'Collapse') + ' sidebar">' + PANEL + '</button>' +
       '<nav class="adm-crumb" aria-label="Breadcrumb"><ol><li>' + group + '</li>' + (page.title && known ? '<li><a href="#' + parent + '">' + SCREENS[parent] + '</a></li>' : '') + '<li aria-current="page">' + esc(title) + '</li></ol></nav>' +
-      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><a class="icon-btn" href="#profile" aria-label="Profile, ' + ROLES[role()].name + '" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b></a></div>' +
+      badge('Prototype', 'warn') + '<button type="button" class="icon-btn" data-act="find" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search everything" title="Search everything (Ctrl+K)">' + icon('search') + '</button><span class="adm-wide">' + looks + '</span><a class="btn ghost adm-wide" href="index.html">' + icon('external') + 'View shop</a><a class="icon-btn" href="#profile" aria-label="Profile, ' + esc(myName()) + '" title="Profile"' + (parent === 'profile' ? ' aria-current="page"' : '') + '><b class="ava" aria-hidden="true">' + face + '</b></a></div>' +
       '<div class="adm-page' + (moved ? ' enter' : '') + '">' + (page.back ? '<a class="adm-back no-print" href="' + esc(hrefTo(page.back[0])) + '">' + icon('back') + page.back[1] + '</a>' : '') +
       '<div class="adm-head"><div><h1 tabindex="-1">' + esc(title) + '</h1>' + (page.sub ? '<p class="adm-sub muted">' + page.sub + '</p>' : '') + '</div>' + (page.actions ? '<div class="row no-print">' + page.actions + '</div>' : '') + '</div>' + body + '</div></div>' +
       '<nav class="bottom-nav adm-tabs no-print" aria-label="Quick links">' + tabs.map(k => '<a href="#' + k + '"' + (k === parent ? ' aria-current="page"' : '') + '>' + icon(ICON[k]) + SCREENS[k] + '</a>').join('') +
@@ -914,7 +925,18 @@
   const num = v => (String(v).trim() === '' ? NaN : Number(v));
   const whole = v => Number.isInteger(num(v)) && num(v) >= 0;
   const forms = {
-    signin: (form, v) => { setRole(v.role); render(true); },
+    signin: (form, v) => {
+      setRole(v.role);
+      const start = myProfile().start;
+      if (!location.hash && start && can(start)) history.replaceState(history.state, '', '#' + start);
+      render(true);
+    },
+    profile: (form, v) => {
+      const name = String(v.display || '').trim();
+      if (!SP.errors(form, name.length === 1 ? { display: 'Use at least 2 characters, or leave it blank.' } : {})) return;
+      keep(PROFILE, JSON.stringify(Object.assign(profiles(), { [role()]: { name, start: v.start } })));
+      done('Profile saved', 'profile');
+    },
     report: (form, v) => setQuery({ from: v.from, to: v.to, samples: v.samples ? null : '0', 'day.page': null, 'sold.page': null }, true),
     filter: () => {},
     product: (form, v, id) => {
